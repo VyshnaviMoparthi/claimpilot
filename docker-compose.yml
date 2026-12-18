@@ -43,6 +43,12 @@ services:
     <<: *app
     command: ["python", "-m", "claimpilot.worker"]
     stop_grace_period: 90s       # let the worker finish the claim it is on
+    healthcheck:                 # the worker has no HTTP port: check its heartbeat file instead
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(time.time() - os.path.getmtime('/tmp/claimpilot-worker.heartbeat') > 60)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
     depends_on:
       init: { condition: service_completed_successfully }
 

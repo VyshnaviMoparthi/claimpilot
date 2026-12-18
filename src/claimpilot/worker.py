@@ -10,13 +10,23 @@ import logging
 import os
 import signal
 import socket
+import threading
 import time
+from pathlib import Path
 
 from . import jobs
 from .config import settings
 from .runner import ClaimBusy, run_claim
 
 log = logging.getLogger("claimpilot.worker")
+HEARTBEAT = Path(os.environ.get("WORKER_HEARTBEAT_FILE", "/tmp/claimpilot-worker.heartbeat"))
+
+
+def _heartbeat(stop: threading.Event) -> None:
+    """Liveness for Docker/Kubernetes: the healthcheck fails if this file goes stale."""
+    while not stop.is_set():
+        HEARTBEAT.write_text(str(time.time()))
+        stop.wait(10)
 
 
 class Worker:
@@ -51,6 +61,8 @@ class Worker:
         signal.signal(signal.SIGTERM, self.stop)
         signal.signal(signal.SIGINT, self.stop)
         log.info("worker %s started", self.worker_id)
+        beat_stop = threading.Event()
+        threading.Thread(target=_heartbeat, args=(beat_stop,), daemon=True).start()
         last_reap = 0.0
         while not self.stopping:
             if time.monotonic() - last_reap > 60:
@@ -59,6 +71,7 @@ class Worker:
                 last_reap = time.monotonic()
             if self.run_once() is None:
                 time.sleep(settings.worker_poll_seconds)
+        beat_stop.set()
 
 
 def main() -> None:
