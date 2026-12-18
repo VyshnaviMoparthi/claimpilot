@@ -1,3 +1,13 @@
+# Full stack:   docker compose up --build        then open http://localhost:8000
+# More workers: docker compose up --scale worker=3
+x-app: &app
+  build: .
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DATABASE_URL: postgresql://claimpilot:claimpilot@postgres:5432/claimpilot
+
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -14,9 +24,27 @@ services:
       interval: 5s
       retries: 10
 
-  redis:
-    image: redis:7-alpine
-    ports: ["6379:6379"]
+  # One-off: generate synthetic data, seed it (only if the DB is empty) and index the policy PDFs
+  init:
+    <<: *app
+    command: >
+      sh -c "python scripts/generate_policies.py && python scripts/generate_claims.py &&
+             python scripts/seed_db.py --if-empty && python scripts/ingest_policies.py"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *app
+    ports: ["8000:8000"]
+    depends_on:
+      init: { condition: service_completed_successfully }
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "claimpilot.worker"]
+    stop_grace_period: 90s       # let the worker finish the claim it is on
+    depends_on:
+      init: { condition: service_completed_successfully }
 
 volumes:
   pgdata:

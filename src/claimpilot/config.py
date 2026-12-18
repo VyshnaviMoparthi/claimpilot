@@ -6,7 +6,6 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "postgresql://claimpilot:claimpilot@localhost:5432/claimpilot"
-    redis_url: str = "redis://localhost:6379/0"
 
     # ---- LLM (any LangChain provider; switch with one line in .env) ----
     # google_genai | openai | anthropic | ollama | scripted (offline test double, no API key)
@@ -31,6 +30,12 @@ class Settings(BaseSettings):
     google_embedding_model: str = Field("gemini-embedding-001",
                                         validation_alias=AliasChoices("GOOGLE_EMBEDDING_MODEL",
                                                                       "GEMINI_EMBEDDING_MODEL"))
+
+    # ---- API / worker ----
+    api_keys: str = ""                    # comma-separated; empty = auth off (local dev only)
+    worker_poll_seconds: float = 2.0
+    job_max_attempts: int = 3
+    job_stuck_minutes: int = 15           # running longer than this = worker died; job is re-queued
 
     langsmith_api_key: str = ""
     langsmith_project: str = "claimpilot"

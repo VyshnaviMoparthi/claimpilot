@@ -94,6 +94,29 @@ CREATE TABLE claim_documents (
     uploaded_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- New claims submitted through the API get ids from this sequence (seeded claims use CLM-000001..)
+CREATE SEQUENCE claim_number_seq START 500001;
+
+-- ---------- Processing queue ----------
+-- Postgres as a job queue: workers take jobs with FOR UPDATE SKIP LOCKED, so any number of worker
+-- processes can run safely without double-processing a claim. No extra broker needed.
+CREATE TABLE claim_jobs (
+    job_id           BIGSERIAL PRIMARY KEY,
+    claim_id         TEXT NOT NULL REFERENCES claims(claim_id),
+    status           TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','done','failed')),
+    attempts         INT NOT NULL DEFAULT 0,
+    available_at     TIMESTAMPTZ NOT NULL DEFAULT now(),   -- retry backoff
+    result           TEXT,                                 -- awaiting_approval | approved | denied
+    error            TEXT,
+    worker_id        TEXT,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    started_at       TIMESTAMPTZ,
+    finished_at      TIMESTAMPTZ
+);
+CREATE INDEX idx_jobs_ready ON claim_jobs (available_at) WHERE status = 'queued';
+-- at most one active job per claim
+CREATE UNIQUE INDEX uq_jobs_active_claim ON claim_jobs (claim_id) WHERE status IN ('queued','running');
+
 -- ---------- Agent observability & human-in-the-loop ----------
 
 -- One row per graph execution (a claim can be re-run)

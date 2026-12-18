@@ -1,10 +1,19 @@
-.PHONY: install up data seed ingest train eval eval-graph run test reset
+.PHONY: install up data seed ingest train eval eval-graph run test reset api worker stack
 
 install:
 	pip install -e ".[data,dev,google,openai]"
 
 up:
-	docker compose up -d
+	docker compose up -d postgres
+
+stack:
+	docker compose up --build
+
+api:
+	uvicorn claimpilot.api.app:app --reload
+
+worker:
+	python -m claimpilot.worker
 
 data:
 	python scripts/generate_policies.py

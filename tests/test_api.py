@@ -1,0 +1,151 @@
+"""API + worker tests: HTTP contract, idempotency, auth, and the Postgres job queue."""
+import threading
+from datetime import date, timedelta
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from claimpilot import jobs
+from claimpilot import worker as worker_mod
+from claimpilot.api.app import app
+from claimpilot.config import settings
+from claimpilot.worker import Worker
+
+from .conftest import needs_db
+
+pytestmark = needs_db
+client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def setup(monkeypatch):
+    monkeypatch.setattr(settings, "llm_provider", "scripted")
+    monkeypatch.setattr(settings, "api_keys", "")
+    with psycopg.connect(settings.database_url, autocommit=True) as c:   # no leftover jobs between tests
+        c.execute("UPDATE claim_jobs SET status='failed', error='test cleanup' WHERE status IN ('queued','running')")
+
+
+def sql(q: str, *args):
+    with psycopg.connect(settings.database_url, autocommit=True) as c:
+        cur = c.execute(q, args)
+        return cur.fetchone() if cur.description else None
+
+
+def active_policy(plan="STANDARD") -> str:
+    return sql("SELECT policy_number FROM policies WHERE plan_code=%s AND status='active' "
+               "AND effective_date < now() - interval '60 days' ORDER BY 1 LIMIT 1", plan)[0]
+
+
+def claim_body(**kw) -> dict:
+    body = {"policy_number": active_policy(), "incident_date": str(date.today() - timedelta(days=3)),
+            "incident_type": "collision", "incident_state": "TX", "police_report": True,
+            "description": "Someone backed into my rear bumper in a parking lot.",
+            "line_items": [{"category": "parts", "description": "bumper", "unit_price": 900},
+                           {"category": "labor", "description": "labor", "quantity": 4, "unit_price": 95}]}
+    return body | kw
+
+
+def test_health():
+    r = client.get("/health")
+    assert r.status_code == 200 and r.json()["status"] == "ok"
+
+
+def test_submit_is_idempotent_and_processed_by_worker():
+    r1 = client.post("/api/claims", json=claim_body(), headers={"Idempotency-Key": "t-idem-1"})
+    r2 = client.post("/api/claims", json=claim_body(), headers={"Idempotency-Key": "t-idem-1"})
+    assert r1.status_code == 201 and r2.json()["duplicate_submission"] is True
+    cid = r1.json()["claim_id"]
+    assert r2.json()["claim_id"] == cid and cid.startswith("CLM-5")
+    assert sql("SELECT claimed_amount FROM claims WHERE claim_id=%s", cid)[0] == 1280   # computed from items
+
+    job = Worker("test-worker").run_once()
+    assert job["claim_id"] == cid and job["outcome"] in ("approved", "awaiting_approval")
+    view = client.get(f"/api/claims/{cid}").json()
+    assert view["job"]["status"] == "done" and view["steps"][0]["agent_name"] == "intake"
+
+
+@pytest.mark.parametrize("change,msg", [
+    ({"policy_number": "POL-NOPE"}, "not found"),
+    ({"incident_date": str(date.today() + timedelta(days=2))}, "future"),
+    ({"line_items": []}, "at least 1"),
+    ({"description": "short"}, "at least 10"),
+])
+def test_submit_validation(change, msg):
+    r = client.post("/api/claims", json=claim_body(**change))
+    assert r.status_code == 422 and msg in r.text
+
+
+def test_process_twice_conflicts_then_review_flow():
+    cid = sql("SELECT claim_id FROM eval_labels WHERE scenario='no_collision_coverage' ORDER BY claim_id "
+              "OFFSET 2 LIMIT 1")[0]
+    assert client.post(f"/api/claims/{cid}/process").status_code == 202
+    assert client.post(f"/api/claims/{cid}/process").status_code == 409          # already queued
+    assert Worker("w").run_once()["outcome"] == "awaiting_approval"
+    assert client.post(f"/api/claims/{cid}/process").status_code == 409          # waiting for adjuster
+    assert any(r["claim_id"] == cid for r in client.get("/api/reviews").json())
+
+    bad = client.post(f"/api/reviews/{cid}", json={"action": "override", "reviewer": "a", "decision": "approve"})
+    assert bad.status_code == 422
+    ok = client.post(f"/api/reviews/{cid}", json={"action": "approve", "reviewer": "adj-api"})
+    assert ok.status_code == 200 and ok.json()["status"] == "denied" and "Dear" in ok.json()["letter"]["body"]
+    assert client.post(f"/api/reviews/{cid}", json={"action": "approve", "reviewer": "x"}).status_code == 409
+    m = client.get("/api/metrics").json()
+    assert m["decisions"]["total"] >= 1 and "avg_review_minutes" in m["reviews"]
+
+
+def test_unknown_claim_404():
+    assert client.get("/api/claims/CLM-000000").status_code == 404
+
+
+def test_api_key_auth(monkeypatch):
+    monkeypatch.setattr(settings, "api_keys", "k1,k2")
+    assert client.get("/api/metrics").status_code == 401
+    assert client.get("/api/metrics", headers={"X-API-Key": "nope"}).status_code == 401
+    assert client.get("/api/metrics", headers={"X-API-Key": "k2"}).status_code == 200
+    assert client.get("/health").status_code == 200                                # health stays open
+
+
+def test_dashboard_served():
+    r = client.get("/")
+    assert r.status_code == 200 and "ClaimPilot" in r.text and "esc(" in r.text
+
+
+# ---------------------------------------------------------------- queue behaviour
+
+def test_two_workers_never_take_the_same_job():
+    cid = sql("SELECT claim_id FROM eval_labels ORDER BY claim_id OFFSET 40 LIMIT 1")[0]
+    jobs.enqueue(cid)
+    got, barrier = [], threading.Barrier(4)
+
+    def grab(i):
+        barrier.wait()
+        got.append(jobs.take_next(f"w{i}"))
+    threads = [threading.Thread(target=grab, args=(i,)) for i in range(4)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert len([j for j in got if j]) == 1
+
+
+def test_failed_job_retries_with_backoff_then_gives_up(monkeypatch):
+    monkeypatch.setattr(settings, "job_max_attempts", 2)
+    monkeypatch.setattr(worker_mod, "run_claim", lambda cid: (_ for _ in ()).throw(TimeoutError("LLM down")))
+    cid = sql("SELECT claim_id FROM eval_labels ORDER BY claim_id OFFSET 41 LIMIT 1")[0]
+    job_id = jobs.enqueue(cid)
+    assert Worker("w").run_once()["outcome"] == "queued"                          # attempt 1: retry later
+    status, attempts, later = sql("SELECT status, attempts, available_at > now() FROM claim_jobs WHERE job_id=%s",
+                                  job_id)
+    assert (status, attempts, later) == ("queued", 1, True)
+    assert Worker("w").run_once() is None                                         # backoff not over yet
+    sql("UPDATE claim_jobs SET available_at = now() WHERE job_id=%s", job_id)
+    assert Worker("w").run_once()["outcome"] == "failed"                          # attempt 2: give up
+    assert "LLM down" in sql("SELECT error FROM claim_jobs WHERE job_id=%s", job_id)[0]
+
+
+def test_stuck_job_is_requeued():
+    cid = sql("SELECT claim_id FROM eval_labels ORDER BY claim_id OFFSET 42 LIMIT 1")[0]
+    job_id = jobs.enqueue(cid)
+    jobs.take_next("dead-worker")
+    sql("UPDATE claim_jobs SET started_at = now() - interval '1 hour' WHERE job_id=%s", job_id)
+    assert jobs.requeue_stuck() >= 1
+    assert sql("SELECT status FROM claim_jobs WHERE job_id=%s", job_id)[0] == "queued"

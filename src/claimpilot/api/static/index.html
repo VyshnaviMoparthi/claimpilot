@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>ClaimPilot · Adjuster</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a64; --line: #e4e2da;
+    --accent: #1f4e79; --ok: #2e7d4f; --warn: #b26a00; --bad: #a33a2b; --chip: #efede6;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: .2px; }
+  header .sub { color: var(--muted); }
+  header .right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  input, select, textarea, button { font: inherit; }
+  input, select, textarea { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: #fff; }
+  button { border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button.ghost { background: #fff; color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--chip); font-size: 12px; color: var(--muted); }
+  .chip.ok { background: #e3f1e8; color: var(--ok); } .chip.bad { background: #f6e4e1; color: var(--bad); }
+  .chip.warn { background: #fbefd9; color: var(--warn); }
+  .metrics { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; padding: 16px 24px 0; }
+  .metric { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .metric .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .metric .k { color: var(--muted); font-size: 12px; }
+  main { display: grid; grid-template-columns: 360px 1fr; gap: 16px; padding: 16px 24px 24px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+  .list { max-height: 60vh; overflow: auto; }
+  .row { padding: 10px 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .row:hover, .row.sel { background: #f2f6fa; }
+  .row .top { display: flex; justify-content: space-between; font-weight: 600; }
+  .row .why { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .money { font-variant-numeric: tabular-nums; }
+  .enqueue { display: flex; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .enqueue input { flex: 1; }
+  .detail { padding: 16px 18px; }
+  .empty { color: var(--muted); padding: 40px; text-align: center; }
+  .desc { font-size: 15px; background: #faf9f6; border-left: 3px solid var(--accent); padding: 10px 12px; margin: 8px 0 14px; }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 16px; margin-bottom: 16px; }
+  .facts div > span:first-child { display: block; color: var(--muted); font-size: 12px; }
+  .steps { border-left: 2px solid var(--line); margin: 6px 0 16px 6px; padding-left: 14px; }
+  .step { margin-bottom: 10px; }
+  .step .name { font-weight: 600; text-transform: capitalize; }
+  .step .meta { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .step .why { margin-top: 2px; }
+  .rec { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+  .rec .big { font-size: 18px; font-weight: 600; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: end; }
+  .actions label { font-size: 12px; color: var(--muted); display: block; }
+  .actions .wide { grid-column: 1 / -1; }
+  .actions input, .actions select, .actions textarea { width: 100%; }
+  .letter { white-space: pre-wrap; background: #faf9f6; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-size: 13.5px; }
+  .err { color: var(--bad); margin-top: 8px; }
+  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 18px 0 6px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } .metrics { grid-template-columns: repeat(3, 1fr); } .facts { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>ClaimPilot</h1><span class="sub">Adjuster workspace</span>
+  <div class="right">
+    <span id="model" class="chip">…</span>
+    <input id="apikey" type="password" placeholder="API key" size="14" title="Only needed when API auth is on">
+    <input id="reviewer" placeholder="Your name" size="12">
+  </div>
+</header>
+
+<section class="metrics" id="metrics"></section>
+
+<main>
+  <div>
+    <div class="panel">
+      <h2>Review queue <span id="qcount" class="chip">0</span></h2>
+      <div class="enqueue">
+        <input id="cid" placeholder="Process claim, e.g. CLM-000006">
+        <button id="go">Process</button>
+      </div>
+      <div id="queue" class="list"></div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h2>Recent claims</h2>
+      <div id="recent" class="list" style="max-height:30vh"></div>
+    </div>
+  </div>
+  <div class="panel"><div id="detail" class="detail"><div class="empty">Pick a claim from the queue.</div></div></div>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const usd = (v) => v == null ? "—" : Number(v).toLocaleString("en-US", {style: "currency", currency: "USD"});
+const store = { get: k => { try { return localStorage.getItem(k) || ""; } catch { return ""; } },
+                set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+let selected = null, pollTimer = null;
+
+$("#apikey").value = store.get("cp_key"); $("#reviewer").value = store.get("cp_reviewer");
+$("#apikey").onchange = e => { store.set("cp_key", e.target.value); refresh(); };
+$("#reviewer").onchange = e => store.set("cp_reviewer", e.target.value);
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", "X-API-Key": $("#apikey").value, ...(opts.headers || {}) } });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? body));
+  return body;
+}
+
+function statusChip(s) {
+  const cls = {approved: "ok", denied: "bad", awaiting_approval: "warn", error: "bad"}[s] || "";
+  return `<span class="chip ${cls}">${esc((s || "").replace("_", " "))}</span>`;
+}
+
+async function loadMetrics() {
+  const m = await api("/api/metrics");
+  const cells = [
+    ["Decided", m.decisions.total], ["Straight-through", m.decisions.straight_through_rate == null ? "—" : Math.round(m.decisions.straight_through_rate * 100) + "%"],
+    ["Waiting for review", m.reviews.pending], ["Adjuster overrides", m.reviews.override_rate == null ? "—" : Math.round(m.reviews.override_rate * 100) + "%"],
+    ["Avg seconds / claim", m.runs_7d.avg_seconds ?? "—"], ["LLM cost (7d)", usd(m.runs_7d.cost_usd)],
+  ];
+  $("#metrics").innerHTML = cells.map(([k, v]) => `<div class="metric"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`).join("");
+}
+
+async function loadQueue() {
+  const q = await api("/api/reviews");
+  $("#qcount").textContent = q.length;
+  $("#queue").innerHTML = q.length ? q.map(r => `
+    <div class="row ${r.claim_id === selected ? "sel" : ""}" data-id="${esc(r.claim_id)}">
+      <div class="top"><span>${esc(r.claim_id)}</span><span class="money">${esc(r.recommended_decision)} ${usd(r.recommended_payout)}</span></div>
+      <div class="why">${esc(r.incident_type)} · ${esc(r.reason_for_review)}</div>
+    </div>`).join("") : `<div class="empty">Nothing waiting. Process a claim above.</div>`;
+  document.querySelectorAll("#queue .row").forEach(el => el.onclick = () => show(el.dataset.id));
+}
+
+async function loadRecent() {
+  const rows = await api("/api/claims?limit=12");
+  $("#recent").innerHTML = rows.map(r => `
+    <div class="row" data-id="${esc(r.claim_id)}">
+      <div class="top"><span>${esc(r.claim_id)}</span>${statusChip(r.status)}</div>
+      <div class="why">${esc(r.incident_type)} · claimed ${usd(r.claimed_amount)}${r.decided_by ? " · by " + esc(r.decided_by) : ""}</div>
+    </div>`).join("");
+  document.querySelectorAll("#recent .row").forEach(el => el.onclick = () => show(el.dataset.id));
+}
+
+async function show(id) {
+  selected = id; clearTimeout(pollTimer);
+  document.querySelectorAll(".row").forEach(el => el.classList.toggle("sel", el.dataset.id === id));
+  let v;
+  try { v = await api(`/api/claims/${encodeURIComponent(id)}`); }
+  catch (e) { $("#detail").innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  const c = v.claim, p = v.policy, veh = v.vehicle, a = v.approval, d = v.decision, job = v.job;
+  const busy = job && (job.status === "queued" || job.status === "running");
+  const steps = v.steps.filter(s => s.agent_name !== "supervisor").map(s => `
+    <div class="step"><span class="name">${esc(s.agent_name.replace("_", " "))}</span>
+      <span class="meta">${s.latency_ms ?? 0} ms${s.tool_calls ? " · " + s.tool_calls + " tool calls" : ""}${s.prompt_tokens ? " · " + (s.prompt_tokens + s.completion_tokens) + " tokens" : ""}</span>
+      <div class="why">${esc(s.reasoning)}</div></div>`).join("");
+
+  let action = "";
+  if (a && a.status === "pending" && v.run && v.run.status === "interrupted") {
+    action = `
+      <div class="rec"><div class="k chip warn">Needs your decision</div>
+        <div class="big" style="margin-top:6px">Recommend ${esc(a.recommended_decision)} · <span class="money">${usd(a.recommended_payout)}</span></div>
+        <div style="color:var(--muted);margin-top:4px">Why a human: ${esc(a.reason_for_review)}</div></div>
+      <div class="actions">
+        <div><label>Action</label><select id="act"><option value="approve">Approve recommendation</option><option value="override">Override</option></select></div>
+        <div><label>Decision (override)</label><select id="dec"><option value="approve">approve</option><option value="deny">deny</option></select></div>
+        <div><label>Payout (override)</label><input id="pay" type="number" min="0" step="0.01" placeholder="0.00"></div>
+        <div class="wide"><label>Notes (required to override)</label><textarea id="notes" rows="2"></textarea></div>
+        <div class="wide"><button id="submit">Submit decision</button> <span id="err" class="err"></span></div>
+      </div>`;
+  }
+  const letter = d ? `<h3>Final decision</h3>
+      <div>${statusChip(c.status)} <b class="money">${usd(d.payout_amount)}</b> by ${esc(d.decided_by)}${a && a.reviewer_notes ? " · “" + esc(a.reviewer_notes) + "”" : ""}</div>
+      <h3>Letter to customer</h3><div class="letter">${esc(d.letter_text)}</div>` : "";
+
+  $("#detail").innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="font-size:18px;font-weight:600">${esc(c.claim_id)}</div>${statusChip(c.status)}</div>
+    <div class="desc">“${esc(c.description)}”</div>
+    <div class="facts">
+      <div><span>Incident</span>${esc(c.incident_type)} · ${esc(c.incident_date)}</div>
+      <div><span>Reported</span>${esc(c.reported_date)}${c.police_report ? " · police report" : ""}</div>
+      <div><span>Claimed</span><span class="money">${usd(c.claimed_amount)}</span></div>
+      <div><span>Plan</span>${esc(p.plan_code)} · ${esc(p.status)}</div>
+      <div><span>Vehicle</span>${esc(veh.year)} ${esc(veh.make)} ${esc(veh.model)}</div>
+      <div><span>Vehicle value</span><span class="money">${usd(veh.market_value)}</span></div>
+      <div><span>Deductible</span>${c.incident_type === "collision" ? usd(p.collision_deductible) : usd(p.comprehensive_deductible)}
+        <span class="chip">${c.incident_type === "collision" ? "collision" : "comprehensive"}</span></div>
+      <div><span>Run</span>${v.run ? esc(v.run.status) + " · " + (v.run.total_tokens || 0) + " tokens" : "not processed"}</div>
+    </div>
+    ${busy ? `<div class="rec"><span class="chip">${esc(job.status)}</span> The agents are working on this claim…</div>` : ""}
+    ${job && job.status === "failed" ? `<div class="err">Processing failed: ${esc(job.error)}</div>` : ""}
+    ${steps ? `<h3>What the agents found</h3><div class="steps">${steps}</div>` : ""}
+    ${action}${letter}`;
+
+  const btn = $("#submit");
+  if (btn) btn.onclick = () => decide(id);
+  if (busy) pollTimer = setTimeout(() => { show(id); refresh(); }, 3000);
+}
+
+async function decide(id) {
+  const reviewer = $("#reviewer").value.trim();
+  if (!reviewer) { $("#err").textContent = "Enter your name at the top first."; return; }
+  const act = $("#act").value, body = { action: act, reviewer, notes: $("#notes").value };
+  if (act === "override") { body.decision = $("#dec").value; body.payout = body.decision === "deny" ? 0 : Number($("#pay").value); }
+  $("#submit").disabled = true; $("#err").textContent = "";
+  try { await api(`/api/reviews/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify(body) }); await refresh(); show(id); }
+  catch (e) { $("#err").textContent = e.message; $("#submit").disabled = false; }
+}
+
+$("#go").onclick = async () => {
+  const id = $("#cid").value.trim().toUpperCase(); if (!id) return;
+  try { await api(`/api/claims/${encodeURIComponent(id)}/process`, { method: "POST" }); $("#cid").value = ""; show(id); refresh(); }
+  catch (e) { alert(e.message); }
+};
+
+async function refresh() {
+  try { await Promise.all([loadMetrics(), loadQueue(), loadRecent()]); }
+  catch (e) { $("#queue").innerHTML = `<div class="err" style="padding:14px">${esc(e.message)}</div>`; }
+}
+
+fetch("/health").then(r => r.json()).then(h => { $("#model").textContent = h.model; $("#apikey").style.display = h.auth === "on" ? "" : "none"; });
+refresh(); setInterval(refresh, 8000);
+</script>
+</body>
+</html>

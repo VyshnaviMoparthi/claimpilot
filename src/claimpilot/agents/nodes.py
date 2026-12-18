@@ -330,7 +330,9 @@ def human_review(state: dict) -> NodeOut:
     audit.complete_approval(approval_id, "overridden" if final["adjusted_by_reviewer"] else "approved",
                             review.reviewer, final["payout"], review.notes)
     return NodeOut(update={"final": final}, output=final | {"approval_id": approval_id},
-                   reasoning=f"{review.reviewer}: {review.action} -> {final['decision']} ${final['payout']}"
+                   reasoning=(f"{review.reviewer} " + ("accepted the recommendation" if review.action == "approve"
+                                                       else "overrode the recommendation")
+                              + f": {final['decision']} ${final['payout']}")
                              + (f" ({review.notes})" if review.notes else ""))
 
 

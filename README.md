@@ -6,7 +6,7 @@ A production-style **multi-agent system for auto insurance claims**, built with 
 A supervisor agent routes each claim to specialist agents (coverage, fraud, estimate). Hard money rules
 run in code, and any risky decision pauses for a human adjuster before it is final.
 
-> Status: **Step 5 of 8 — human-in-the-loop with durable state** ✅
+> Status: **Step 6 of 8 — API, worker and adjuster dashboard** ✅
 
 ## Architecture
 
@@ -54,6 +54,50 @@ All data is synthetic and reproducible (`--seed 42`). "Today" is fixed at 2026-1
 
 - **Golden eval set:** 50 claims covering all 20 scenarios (`eval_labels.in_golden_set`)
 - **Fraud model training data (step 3):** Kaggle "Vehicle Insurance Claim Fraud Detection" — download manually into `data/fraud/` (gitignored)
+
+## Run the whole system
+
+```bash
+cp .env.example .env            # add GEMINI_API_KEY, or set LLM_PROVIDER=scripted to run offline
+docker compose up --build       # postgres + one-off data setup + API + worker
+open http://localhost:8000      # adjuster dashboard   (API docs: /docs)
+```
+
+In the dashboard, type a claim id (e.g. `CLM-000006`), click **Process**, watch the agents' findings appear,
+then approve or override and read the letter that goes to the customer.
+
+![Adjuster dashboard](docs/dashboard.png)
+
+## API, worker and dashboard (step 6)
+
+```
+client ─► FastAPI ──insert──► claims + claim_jobs (Postgres) ◄──SKIP LOCKED── worker(s) ─► agent graph
+              │                                                                   │
+              └──── /api/reviews ◄──── approvals (paused runs) ◄──────────────────┘
+```
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/claims` | Submit a claim (FNOL). Validated; `Idempotency-Key` header makes retries safe; queued for the agents |
+| `POST /api/claims/{id}/process` | Queue an existing claim (409 if already queued or waiting for an adjuster) |
+| `GET /api/claims/{id}` | Claim, every agent step with reasoning/latency/tokens, review request, final decision and letter |
+| `GET /api/reviews` | Adjuster queue |
+| `POST /api/reviews/{id}` | Approve or override; resumes the paused graph |
+| `GET /api/metrics` | Straight-through rate, override rate, agent time vs human review time, tokens, cost, queue depth |
+| `GET /health` | Liveness + DB check |
+
+**Production details**
+
+- **Postgres job queue** (`FOR UPDATE SKIP LOCKED`): run any number of workers (`--scale worker=3`) with no
+  double-processing and no extra broker. Failed jobs retry with exponential backoff; jobs left `running`
+  by a crashed worker are re-queued; one active job per claim is enforced by a unique index.
+- **Workers shut down gracefully** on SIGTERM and finish the claim they're on.
+- **API keys** (`X-API-Key`, constant-time compare), request ids on every response, clean 404/409/422 errors.
+- **Metrics separate agent time from human wait time**, so a claim that waited a day for an adjuster
+  doesn't look like a slow model.
+- **Dashboard** is one static page served by the API (no build step); all customer text is HTML-escaped.
+- **Docker:** non-root image with a healthcheck; seeding is idempotent so `up` is safe to repeat.
+  CI builds the image and runs a claim through the full stack over HTTP.
 
 ## Human-in-the-loop (step 5)
 
@@ -210,14 +254,15 @@ from free text and call the tools correctly.
 ```bash
 cp .env.example .env     # add a free GOOGLE_API_KEY from aistudio.google.com (or use LLM_PROVIDER=scripted)
 make install       # pip install -e ".[data,dev]"
-make up            # Postgres (pgvector) + Redis
+make up            # Postgres (pgvector)
 make data          # policy PDFs + synthetic claims
 make seed          # load into Postgres
 make ingest        # chunk + embed policy PDFs into pgvector
 make train         # optional: fraud model (needs data/fraud/fraud_oracle.csv from Kaggle)
 make eval          # tool-level evals
 make run CLAIM=CLM-000001   # run one claim through the agents
-make test          # unit + integration + graph tests
+make api          # API + dashboard on http://localhost:8000   (and in another terminal: make worker)
+make test          # unit, integration, graph, human-in-the-loop, API tests
 ```
 
 ## Project layout
@@ -245,8 +290,10 @@ claimpilot/
 │   ├── llm.py                   # provider-agnostic model factory + cost tracking
 │   ├── graph.py, runner.py      # LangGraph workflow, run / pause / resume
 │   ├── checkpoint.py            # Postgres checkpointer (durable state)
-│   └── audit.py                 # workflow_runs / agent_steps / tool_calls
-└── tests/                       # rules, ingestion, fraud model, tools, graph, human-in-the-loop (51 tests)
+│   ├── audit.py                 # workflow_runs / agent_steps / tool_calls / approvals
+│   ├── jobs.py, worker.py       # Postgres job queue + worker process
+│   └── api/                     # FastAPI app + dashboard (static/index.html)
+└── tests/                       # rules, ingestion, fraud model, tools, graph, human-in-the-loop, API (64 tests)
 ```
 
 ## Roadmap
@@ -256,7 +303,7 @@ claimpilot/
 3. ✅ Tools: policy RAG, fraud scorer, estimate checker
 4. ✅ LangGraph supervisor + worker agents
 5. ✅ Human-in-the-loop with Postgres checkpointer + letter agent
-6. FastAPI + adjuster dashboard
+6. ✅ FastAPI + worker queue + adjuster dashboard + Docker
 7. LangSmith tracing + eval harness on the golden set
 8. Docker, CI (GitHub Actions), cloud deploy, demo video
 

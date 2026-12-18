@@ -41,10 +41,14 @@ def rows(name: str):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--reset", action="store_true")
+    ap.add_argument("--if-empty", action="store_true", help="skip if data is already loaded (safe on every start)")
     a = ap.parse_args()
     url = os.environ.get("DATABASE_URL", "postgresql://claimpilot:claimpilot@localhost:5432/claimpilot")
 
     with psycopg.connect(url) as conn, conn.cursor() as cur:
+        if a.if_empty and cur.execute("SELECT count(*) FROM customers").fetchone()[0] > 0:
+            print("database already seeded, skipping")
+            return
         if a.reset:
             cur.execute("TRUNCATE policy_plans, customers RESTART IDENTITY CASCADE")
         for code, name in PLAN_NAMES.items():

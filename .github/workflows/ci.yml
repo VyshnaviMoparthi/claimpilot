@@ -47,3 +47,30 @@ jobs:
         run: python scripts/eval_tools.py
       - name: Graph eval (scripted baseline, golden set)
         run: python scripts/eval_graph.py
+
+  docker:
+    # Builds the image and runs the full stack (postgres + init + api + worker) like a real deploy
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start stack (offline scripted model, no API key)
+        run: |
+          echo "LLM_PROVIDER=scripted" > .env
+          docker compose up -d --build --wait api worker
+      - name: Smoke test over HTTP
+        run: |
+          curl -fsS localhost:8000/health
+          curl -fsS localhost:8000/ | grep -q ClaimPilot
+          curl -fsS -X POST localhost:8000/api/claims/CLM-000001/process
+          for i in $(seq 1 30); do
+            s=$(curl -fsS localhost:8000/api/claims/CLM-000001 | python3 -c "import sys,json; print(json.load(sys.stdin)['claim']['status'])")
+            echo "status: $s"; [ "$s" = "approved" ] && exit 0; sleep 2
+          done
+          exit 1
+      - name: Logs
+        if: failure()
+        run: docker compose logs --no-color | tail -200
+      - name: Stop
+        if: always()
+        run: docker compose down -v
