@@ -6,7 +6,7 @@ A production-style **multi-agent system for auto insurance claims**, built with 
 A supervisor agent routes each claim to specialist agents (coverage, fraud, estimate). Hard money rules
 run in code, and any risky decision pauses for a human adjuster before it is final.
 
-> Status: **Step 6 of 8 — API, worker and adjuster dashboard** ✅
+> Status: **Step 7 of 8 — evaluation, safety gate and tracing** ✅
 
 ## Architecture
 
@@ -67,6 +67,65 @@ In the dashboard, type a claim id (e.g. `CLM-000006`), click **Process**, watch 
 then approve or override and read the letter that goes to the customer.
 
 ![Adjuster dashboard](docs/dashboard.png)
+
+## Evaluation (step 7)
+
+The standard claims say "Uber" or "DoorDash" outright, so even keyword matching scores 100% on them.
+That proves nothing about the LLM. So there is a **hard set** of 37 claims written the way customers
+actually write (`scripts/hard_cases.py`):
+
+| Category | Example | Why it's hard |
+|---|---|---|
+| implicit | "I had a paying passenger in the back that the app matched me with" | rideshare, no keyword |
+| distractor | "I **used to** drive for Uber but stopped last year… on my way to the dentist" | keyword present, use is personal |
+| messy | "was doin ubr eats runs n somebody hit me at the light" | typos and slang |
+| parked | "I park it there between my food-order drop-off shifts" | regular use mentioned indirectly |
+
+In 20 of the 37, the hidden vehicle use flips the coverage decision.
+
+### Results (Gemini 3.5 Flash-Lite, free tier)
+
+| | Keyword baseline | Gemini |
+|---|---|---|
+| Intake: vehicle-use extraction | 2/37 (5%) | **37/37 (100%)** |
+| ↳ implicit / distractor / messy / parked | 0/15 · 0/12 · 1/6 · 1/4 | 15/15 · 12/12 · 6/6 · 4/4 |
+| Avg confidence when wrong | 0.90 (confidently wrong) | — (never wrong) |
+| End-to-end decision accuracy | 4/37 (11%) | **22/22 (100%)** of completed runs |
+| **Unsafe auto-decisions** (wrong decision, no human) | **20** | **0** |
+| Review recall | 0% | 100% |
+
+Full report: [`evals/REPORT.md`](evals/REPORT.md). 15 of 37 end-to-end runs stopped when the free tier's
+**daily** quota (500 requests) ran out; they failed closed (no decision, worker retries), which is the
+intended behaviour.
+
+### What the evals changed
+
+- **Unsafe auto-decisions is the metric that matters.** Every denial goes to a human, so a wrong *denial* is
+  always caught; the real risk is a wrong *approval* that pays out automatically. The keyword baseline made
+  20 of those; the CI gate now fails the build if this is ever above 0.
+- **LLM calls per claim: 12.2 → 8.9 (−27%)**, measured on the hard set. The supervisor now asks the LLM only
+  for the first plan (later steps are fully determined by the rules), and single-tool agents skip a redundant
+  "anything else?" turn.
+- **Fraud agent stayed in its lane:** it flagged a rideshare claim as fraud; the prompt now says coverage
+  questions belong to other specialists.
+- **Defense in depth worked:** on "I was *following* a DoorDash driver", the coverage agent disagreed with the
+  rules engine, and the disagreement guardrail sent it to a human.
+
+### Run the evals
+
+```bash
+python scripts/eval_intake.py --set hard          # component eval: one LLM call per claim
+python scripts/eval_graph.py --set hard           # end to end
+python scripts/eval_graph.py --gate               # CI safety gate (golden set)
+```
+
+The **LLM eval** GitHub workflow runs the baseline and Gemini side by side and commits `evals/REPORT.md`.
+
+### Tracing (LangSmith)
+
+Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` (free account) in `.env`. Every claim becomes one trace
+with each agent, prompt, tool call and token count, tagged with the claim id and the audit `run_id`, so a trace
+and the `agent_steps` rows for the same run can be matched.
 
 ## API, worker and dashboard (step 6)
 
@@ -193,7 +252,7 @@ python scripts/eval_graph.py --limit 10    # quick run (free-tier friendly)
 | Fraud recall | 100% |
 
 The scripted model is keyword rules, and the synthetic descriptions are simple, so it scores perfectly.
-This proves the plumbing. Step 7 adds harder, messier descriptions where an LLM must beat the keyword baseline.
+This proves the plumbing. The hard set in step 7 is where the LLM has to beat the keyword baseline (see Evaluation).
 
 ## Agent tools (step 3)
 
@@ -277,7 +336,8 @@ claimpilot/
 │   ├── generate_policies.py, generate_claims.py, seed_db.py
 │   ├── ingest_policies.py, train_fraud_model.py
 │   ├── run_claim.py, review.py  # run a claim; adjuster CLI
-│   └── eval_tools.py, eval_graph.py
+│   ├── hard_cases.py            # 37 messy real-world claim descriptions
+│   └── eval_tools.py, eval_intake.py, eval_graph.py, eval_report.py
 ├── src/claimpilot/
 │   ├── config.py, db.py         # settings, Postgres pool
 │   ├── repository.py            # all SQL
@@ -293,7 +353,7 @@ claimpilot/
 │   ├── audit.py                 # workflow_runs / agent_steps / tool_calls / approvals
 │   ├── jobs.py, worker.py       # Postgres job queue + worker process
 │   └── api/                     # FastAPI app + dashboard (static/index.html)
-└── tests/                       # rules, ingestion, fraud model, tools, graph, human-in-the-loop, API (64 tests)
+└── tests/                       # rules, ingestion, fraud model, tools, graph, human-in-the-loop, API (65 tests)
 ```
 
 ## Roadmap
@@ -304,7 +364,7 @@ claimpilot/
 4. ✅ LangGraph supervisor + worker agents
 5. ✅ Human-in-the-loop with Postgres checkpointer + letter agent
 6. ✅ FastAPI + worker queue + adjuster dashboard + Docker
-7. LangSmith tracing + eval harness on the golden set
+7. ✅ Hard eval set, component + end-to-end evals, CI safety gate, LangSmith tracing
 8. Docker, CI (GitHub Actions), cloud deploy, demo video
 
 *ClaimPilot Mutual is a fictional insurer. Policy wording is not a real insurance contract.*

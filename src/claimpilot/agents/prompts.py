@@ -32,7 +32,9 @@ the declarations given to you. Cite passages using the exact citation strings th
 FRAUD = """You are the fraud analyst. Use score_fraud and get_claim_history.
 Review the signals and decide the risk level. You may escalate (flag a claim the score did not flag)
 if you see a clear reason, but you can never clear a claim the scoring tool flagged.
-Be fair: a new policy alone is not fraud. Explain in plain words for the adjuster."""
+Be fair: a new policy alone is not fraud. Explain in plain words for the adjuster.
+Judge only fraud risk (is the loss real and honestly reported?). Coverage questions such as how the car was
+used, exclusions or deductibles belong to other specialists: never flag a claim because of them."""
 
 ESTIMATE = """You are the estimate reviewer. Call check_estimate once with the claim id, the vehicle use
 and the duplicate flag you are given. The payout and decision it returns come from the rules engine

@@ -41,6 +41,9 @@ from .tool_loop import AgentTrace, run_tool_agent, structured_call
 
 log = logging.getLogger("claimpilot.nodes")
 WORKERS = ("coverage", "fraud", "estimate")
+# Tool-loop turns per agent. Fraud and estimate get everything in one turn (their tools are independent),
+# so a second "anything else?" turn is a wasted LLM call. Coverage may search the policy again.
+TOOL_TURNS = {"coverage": 2, "fraud": 1, "estimate": 1}
 LOW_CONFIDENCE = 0.7
 COVERAGE_DENIAL_CODES = {rules.R_NO_COLLISION, rules.R_NO_COMPREHENSIVE, rules.R_EXCLUDED_USE,
                          rules.R_OUTSIDE_PERIOD, rules.R_POLICY_CANCELLED, rules.R_LATE_REPORT,
@@ -79,7 +82,7 @@ def traced(agent: str):
                 prompt_tokens=t.usage.prompt_tokens if t else 0,
                 completion_tokens=t.usage.completion_tokens if t else 0,
                 latency_ms=int((time.perf_counter() - start) * 1000),
-                tool_calls=t.tool_calls if t else None)
+                tool_calls=t.tool_calls if t else None, llm_calls=t.llm_calls if t else 0)
             return out.update
         return wrapper
     return deco
@@ -169,6 +172,12 @@ def supervisor(state: dict) -> NodeOut:
     trace = None
     if rounds >= settings.max_supervisor_rounds:
         nxt, rationale, source, notes = [], "round limit reached", "guardrail", []
+    elif rounds >= 1:
+        # After the first plan, the next step is fully determined by what's done and what coverage found.
+        # Asking the LLM here costs a call and can only be overruled by the guardrails anyway.
+        nxt, notes = _validate(_default_plan(done) if _required(state) - done else [], state, done)
+        rationale = "all required work done" if not nxt else f"next required step: {', '.join(nxt)}"
+        source = "rule"
     else:
         status = {w: ("done" if w in done else "pending") for w in WORKERS}
         cov = state.get("coverage")
@@ -204,7 +213,7 @@ def coverage(state: dict) -> NodeOut:
     user = (f"{_facts(state)}\nvehicle_use (from intake): {state['intake']['vehicle_use']}\n"
             f"incident summary: {state['intake']['incident_summary']}")
     result, trace = run_tool_agent(get_chat_model("coverage"), COVERAGE_TOOLS, prompts.COVERAGE, user,
-                                   CoverageResult, settings.max_tool_iterations)
+                                   CoverageResult, min(settings.max_tool_iterations, TOOL_TURNS["coverage"]))
     retrieved = {p["citation"] for r in trace.results_of("search_policy_wording") for p in r.get("passages", [])}
     ungrounded = [c for c in result.citations if c not in retrieved]
     result.citations = [c for c in result.citations if c in retrieved]
@@ -217,7 +226,7 @@ def coverage(state: dict) -> NodeOut:
 def fraud(state: dict) -> NodeOut:
     user = f"{_facts(state)}\nintake red flags: {state['intake'].get('red_flags', [])}"
     review, trace = run_tool_agent(get_chat_model("fraud"), FRAUD_TOOLS, prompts.FRAUD, user,
-                                   FraudReview, settings.max_tool_iterations)
+                                   FraudReview, min(settings.max_tool_iterations, TOOL_TURNS["fraud"]))
     scored = trace.results_of("score_fraud")
     assessment = scored[-1] if scored else score_claim(state["claim_id"]).model_dump(mode="json")  # mandatory
     flagged = review.flagged or bool(assessment["flagged"])          # escalate only, never clear
@@ -232,7 +241,7 @@ def estimate(state: dict) -> NodeOut:
     dup = bool(state.get("fraud", {}).get("assessment", {}).get("duplicate_of"))
     user = f"{_facts(state)}\nvehicle_use: {use}\nis_duplicate: {str(dup).lower()}"
     review, trace = run_tool_agent(get_chat_model("estimate"), ESTIMATE_TOOLS, prompts.ESTIMATE, user,
-                                   EstimateReview, settings.max_tool_iterations)
+                                   EstimateReview, min(settings.max_tool_iterations, TOOL_TURNS["estimate"]))
     # Use the tool result only if the agent passed the right arguments; otherwise compute it ourselves.
     good = [t.result for t in trace.tool_calls if t.tool_name == "check_estimate" and t.success
             and t.arguments.get("vehicle_use") == use and bool(t.arguments.get("is_duplicate", False)) == dup]

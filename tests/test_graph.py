@@ -90,7 +90,8 @@ def test_supervisor_llm_failure_falls_back_to_safe_plan(monkeypatch):
         return real(role)
     monkeypatch.setattr(nodes, "get_chat_model", broken)
     s = run("covered_collision_small")
-    assert all(p["source"] == "fallback" for p in s["plan_history"])
+    sources = [p["source"] for p in s["plan_history"]]
+    assert sources[0] == "fallback" and all(x == "rule" for x in sources[1:])
     assert s["decision"]["decision"] == "approve"
 
 
@@ -150,3 +151,9 @@ def test_two_agent_mistakes_still_give_correct_decision(monkeypatch):
     assert s["estimate"]["report"]["rule_result"]["decision"] == "deny"   # recomputed with the right use
     assert s["decision"]["decision"] == "deny"
     assert "coverage agent disagrees with rules engine" in s["decision"]["review_reasons"]
+
+
+def test_supervisor_uses_llm_only_for_the_first_plan():
+    s = run("covered_collision_small")
+    assert [p["source"] for p in s["plan_history"]] == ["llm", "rule", "rule"]
+    assert [p["next"] for p in s["plan_history"]] == [["coverage", "fraud"], ["estimate"], []]

@@ -39,22 +39,23 @@ def set_claim_status(claim_id: str, status: str) -> None:
 
 def record_step(run_id: str, agent: str, *, input: dict, output: dict, reasoning: str, model: str,
                 prompt_tokens: int = 0, completion_tokens: int = 0, latency_ms: int = 0,
-                tool_calls: list | None = None) -> None:
+                tool_calls: list | None = None, llm_calls: int = 0) -> None:
     try:
         with connection() as conn, conn.transaction():
             step_id = conn.execute(
                 """INSERT INTO agent_steps (run_id, agent_name, input, output, reasoning, model,
-                                            prompt_tokens, completion_tokens, latency_ms)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING step_id""",
+                                            prompt_tokens, completion_tokens, llm_calls, latency_ms)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING step_id""",
                 (run_id, agent, _j(input), _j(output), reasoning, model, prompt_tokens, completion_tokens,
-                 latency_ms)).fetchone()["step_id"]
+                 llm_calls, latency_ms)).fetchone()["step_id"]
             for t in tool_calls or []:
                 conn.execute("INSERT INTO tool_calls (step_id, tool_name, arguments, result, success, latency_ms) "
                              "VALUES (%s,%s,%s,%s,%s,%s)",
                              (step_id, t.tool_name, _j(t.arguments), _j(t.result), t.success, t.latency_ms))
             conn.execute("UPDATE workflow_runs SET total_tokens = total_tokens + %s, "
-                         "total_cost_usd = total_cost_usd + %s WHERE run_id=%s",
-                         (prompt_tokens + completion_tokens, cost_usd(prompt_tokens, completion_tokens), run_id))
+                         "total_cost_usd = total_cost_usd + %s, llm_calls = llm_calls + %s WHERE run_id=%s",
+                         (prompt_tokens + completion_tokens, cost_usd(prompt_tokens, completion_tokens),
+                          llm_calls, run_id))
     except Exception:  # noqa: BLE001 - auditing must never take down a claim
         log.exception("failed to record step %s for run %s", agent, run_id)
 

@@ -47,12 +47,14 @@ class AgentTrace:
     usage: Usage = field(default_factory=Usage)
     tool_calls: list[ToolCallRecord] = field(default_factory=list)
     iterations: int = 0
+    llm_calls: int = 0
 
     def results_of(self, tool_name: str) -> list:
         return [t.result for t in self.tool_calls if t.tool_name == tool_name and t.success]
 
 
 def structured_call(model: BaseChatModel, schema: type[T], messages: list, trace: AgentTrace) -> T:
+    trace.llm_calls += 1
     out = model.with_structured_output(schema, include_raw=True).invoke(messages)
     trace.usage.add(out.get("raw"))
     parsed = out.get("parsed")
@@ -71,6 +73,7 @@ def run_tool_agent(model: BaseChatModel, tools: list[BaseTool], system: str, use
 
     for _ in range(max_iterations):
         trace.iterations += 1
+        trace.llm_calls += 1
         ai: AIMessage = bound.invoke(messages)
         trace.usage.add(ai)
         messages.append(ai)

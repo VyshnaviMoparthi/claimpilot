@@ -89,7 +89,8 @@ def main() -> None:
 
     with connection() as conn:
         usage = conn.execute(
-            "SELECT coalesce(sum(total_tokens),0) tokens, coalesce(sum(total_cost_usd),0) cost "
+            "SELECT coalesce(sum(total_tokens),0) tokens, coalesce(sum(total_cost_usd),0) cost, "
+            "coalesce(avg(llm_calls),0) calls "
             "FROM workflow_runs WHERE run_id = ANY(%s::uuid[])", ([r["run_id"] for r in ok],)).fetchone()
 
     review_needed = [r["sent_to_review"] for r in ok if r["needs_review"]]
@@ -105,6 +106,7 @@ def main() -> None:
         "fraud_recall": pct([r["fraud_flagged"] for r in ok if r["is_fraud"]]),
         "avg_seconds_per_claim": round(sum(r["seconds"] for r in ok) / n, 2),
         "total_tokens": int(usage["tokens"]), "total_cost_usd": float(usage["cost"]),
+        "avg_llm_calls_per_claim": round(float(usage["calls"]), 1),
         "by_scenario": {k: f"{sum(v)}/{len(v)}" for k, v in sorted(by_scn.items())},
     }
     print(json.dumps(summary, indent=2))

@@ -52,7 +52,7 @@ def main() -> None:
                 ("Wrong but caught by human review", "wrong_but_caught_by_review"),
                 ("Review recall", "review_recall"), ("Straight-through rate", "straight_through_rate"),
                 ("Failed runs", "failed_runs"), ("Avg seconds / claim", "avg_seconds_per_claim"),
-                ("Tokens", "total_tokens")]
+                ("LLM calls / claim", "avg_llm_calls_per_claim"), ("Tokens", "total_tokens")]
         for label, key in rows:
             out.append(f"| {label} | {(be or {}).get(key, '—')} | {(le or {}).get(key, '—')} |")
         out.append("")

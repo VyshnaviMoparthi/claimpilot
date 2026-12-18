@@ -166,7 +166,8 @@ def metrics() -> dict:
                                    count(*) FILTER (WHERE r.status='failed') failed,
                                    avg(extract(epoch FROM d.created_at - r.started_at)) avg_seconds,
                                    coalesce(sum(r.total_tokens), 0) tokens,
-                                   coalesce(sum(r.total_cost_usd), 0) cost
+                                   coalesce(sum(r.total_cost_usd), 0) cost,
+                                   avg(r.llm_calls) FILTER (WHERE r.status <> 'failed') llm_calls
                             FROM workflow_runs r
                             LEFT JOIN agent_steps d ON d.run_id = r.run_id AND d.agent_name = 'decide'
                             WHERE r.started_at > now() - interval '7 days'""").fetchone()
@@ -188,6 +189,7 @@ def metrics() -> dict:
                     "override_rate": round(a["overridden"] / a["reviewed"], 3) if a["reviewed"] else None},
         "runs_7d": {"runs": r["runs"], "failed": r["failed"],
                     "avg_seconds": round(float(r["avg_seconds"]), 2) if r["avg_seconds"] else None,
-                    "tokens": int(r["tokens"]), "cost_usd": float(r["cost"])},
+                    "tokens": int(r["tokens"]), "cost_usd": float(r["cost"]),
+                    "avg_llm_calls": round(float(r["llm_calls"]), 1) if r["llm_calls"] else None},
         "queue": q,
     }

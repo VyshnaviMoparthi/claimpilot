@@ -130,6 +130,7 @@ CREATE TABLE workflow_runs (
     finished_at      TIMESTAMPTZ,
     total_tokens     INT DEFAULT 0,
     total_cost_usd   NUMERIC(10,5) DEFAULT 0,
+    llm_calls        INT DEFAULT 0,
     error            TEXT
 );
 CREATE INDEX idx_runs_claim ON workflow_runs(claim_id);
@@ -145,6 +146,7 @@ CREATE TABLE agent_steps (
     model            TEXT,
     prompt_tokens    INT,
     completion_tokens INT,
+    llm_calls        INT DEFAULT 0,
     latency_ms       INT,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
