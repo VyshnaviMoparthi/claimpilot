@@ -43,6 +43,7 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GEMINI_MODEL: ${{ inputs.model || 'gemini-3.5-flash-lite' }}
       EMBEDDING_PROVIDER: hashing
+      LLM_REQUESTS_PER_MINUTE: "12"   # free tier allows 15/min per model
       PGPASSWORD: claimpilot
       LIMIT: ${{ inputs.limit || '5' }}
     steps:
@@ -70,7 +71,7 @@ jobs:
       - name: Eval on golden set
         id: eval
         continue-on-error: true
-        run: python scripts/eval_graph.py --limit "$LIMIT" --sleep 8 2>&1 | tee eval.txt
+        run: python scripts/eval_graph.py --limit "$LIMIT" 2>&1 | tee eval.txt
       - name: Write results
         if: always()
         run: |

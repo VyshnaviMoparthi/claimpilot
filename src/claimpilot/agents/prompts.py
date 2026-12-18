@@ -9,7 +9,10 @@ Vehicle use rules:
 - racing: track days, autocross, racing or speed events
 - personal: everything else, including commuting and errands
 If the car was parked when the loss happened, use how the customer says the car is regularly used.
-Quote the exact words that support your answer. If nothing is mentioned, use personal and say 'no mention'."""
+Quote the exact words that support your answer. If nothing is mentioned, use personal and say 'no mention'.
+Most customers never mention how they use the car: if there is no sign of rideshare, delivery or racing
+use, answering personal is the expected case, so give it high confidence (0.9 or more).
+Use low confidence only when the description is genuinely unclear or contradictory."""
 
 SUPERVISOR = """You are the supervisor of an insurance claims team. You decide which specialist works next.
 Specialists:

@@ -20,6 +20,19 @@ PRICES = {
 }
 
 
+_rate_limiter = None
+
+
+def _limiter():
+    """One shared limiter for all agents, so parallel workers can't burst past a provider quota."""
+    global _rate_limiter
+    if settings.llm_requests_per_minute and _rate_limiter is None:
+        from langchain_core.rate_limiters import InMemoryRateLimiter
+        _rate_limiter = InMemoryRateLimiter(requests_per_second=settings.llm_requests_per_minute / 60,
+                                            check_every_n_seconds=0.2, max_bucket_size=1)
+    return _rate_limiter
+
+
 def get_chat_model(role: str) -> BaseChatModel:
     """role = intake | supervisor | coverage | fraud | estimate. Lets you use a bigger model for
     one agent later (e.g. coverage) without touching agent code."""
@@ -40,6 +53,8 @@ def get_chat_model(role: str) -> BaseChatModel:
         kwargs = {"temperature": settings.llm_temperature, "base_url": settings.ollama_base_url}
     else:
         raise ValueError(f"unknown LLM_PROVIDER {p!r}")
+    if _limiter():
+        kwargs["rate_limiter"] = _limiter()
     return init_chat_model(settings.llm_model, model_provider=p, **kwargs)
 
 

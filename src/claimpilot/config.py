@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.0
     llm_timeout_s: int = 60
     llm_max_retries: int = 3
+    llm_requests_per_minute: int = 0      # 0 = no limit; set ~12 on Gemini free tier (limit is 15/min)
     max_tool_iterations: int = 4
     max_supervisor_rounds: int = 3
     checkpointer: str = "postgres"        # postgres (durable) | memory (tests)
