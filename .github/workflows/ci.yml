@@ -45,8 +45,10 @@ jobs:
         run: pytest -q
       - name: Tool evals
         run: python scripts/eval_tools.py
-      - name: Graph eval (scripted baseline, golden set)
-        run: python scripts/eval_graph.py
+      - name: Graph eval + safety gate (golden set)
+        run: python scripts/eval_graph.py --gate --min-decision-accuracy 1.0
+      - name: Baseline on hard set (keyword model; reported, not gated)
+        run: python scripts/eval_intake.py --set hard | head -20
 
   docker:
     # Builds the image and runs the full stack (postgres + init + api + worker) like a real deploy

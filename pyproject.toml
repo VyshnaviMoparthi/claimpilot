@@ -19,7 +19,7 @@ dependencies = [
     "langgraph-checkpoint-postgres>=3.0",
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
-    # added in later steps: langsmith
+    "langsmith>=0.3",
 ]
 
 [project.optional-dependencies]

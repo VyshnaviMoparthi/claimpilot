@@ -221,5 +221,6 @@ CREATE TABLE eval_labels (
     is_fraud           BOOLEAN NOT NULL,
     true_vehicle_use   TEXT NOT NULL,             -- hidden fact the Intake Agent must extract from text
     reason             TEXT NOT NULL,
-    in_golden_set      BOOLEAN NOT NULL DEFAULT false
+    in_golden_set      BOOLEAN NOT NULL DEFAULT false,
+    eval_set           TEXT NOT NULL DEFAULT 'standard'   -- standard | hard (messy real-world wording)
 );

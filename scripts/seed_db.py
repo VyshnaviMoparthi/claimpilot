@@ -28,7 +28,8 @@ TABLES = {  # file -> (table, columns) in load order (respects foreign keys)
                           "incident_state", "description", "police_report", "claimed_amount", "rental_days"]),
     "line_items": ("claim_line_items", ["claim_id", "category", "description", "quantity", "unit_price"]),
     "eval_labels": ("eval_labels", ["claim_id", "scenario", "expected_decision", "expected_payout",
-                                    "needs_human_review", "is_fraud", "true_vehicle_use", "reason", "in_golden_set"]),
+                                    "needs_human_review", "is_fraud", "true_vehicle_use", "reason", "in_golden_set",
+                                    "eval_set"]),
 }
 
 

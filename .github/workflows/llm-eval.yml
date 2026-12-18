@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       limit:
-        description: "Number of golden-set claims to run"
-        default: "5"
+        description: "Max claims for the end-to-end run (hard set has 37)"
+        default: "37"
       model:
         description: "Gemini model"
         default: "gemini-3.5-flash-lite"
@@ -26,7 +26,7 @@ concurrency:
 jobs:
   eval:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -45,7 +45,7 @@ jobs:
       EMBEDDING_PROVIDER: hashing
       LLM_REQUESTS_PER_MINUTE: "12"   # free tier allows 15/min per model
       PGPASSWORD: claimpilot
-      LIMIT: ${{ inputs.limit || '5' }}
+      LIMIT: ${{ inputs.limit || '37' }}
     steps:
       - uses: actions/checkout@v4
       - name: Check secret
@@ -64,42 +64,34 @@ jobs:
           python scripts/generate_claims.py
           python scripts/seed_db.py
           python scripts/ingest_policies.py
-      - name: Run one claim (staged theft demo)
-        id: one
+      - name: Keyword baseline (scripted model, same claims)
+        env:
+          LLM_PROVIDER: scripted
+        run: |
+          python scripts/eval_intake.py --set hard --out evals/intake_scripted.json > /dev/null
+          python scripts/eval_graph.py --set hard --out evals/e2e_scripted.json > /dev/null
+      - name: Intake component eval (Gemini, hard set)
         continue-on-error: true
-        run: python scripts/run_claim.py CLM-000006 2>&1 | tee one_claim.txt
-      - name: Eval on golden set
-        id: eval
+        run: python scripts/eval_intake.py --set hard --out evals/intake_llm.json 2>&1 | tee intake.txt
+      - name: End-to-end eval (Gemini, hard set)
         continue-on-error: true
-        run: python scripts/eval_graph.py --limit "$LIMIT" 2>&1 | tee eval.txt
-      - name: Write results
+        run: python scripts/eval_graph.py --set hard --limit "$LIMIT" --out evals/e2e_llm.json 2>&1 | tee e2e.txt
+      - name: Write report
         if: always()
         run: |
-          mkdir -p evals
+          python scripts/eval_report.py --baseline-intake evals/intake_scripted.json --llm-intake evals/intake_llm.json \
+              --baseline-e2e evals/e2e_scripted.json --llm-e2e evals/e2e_llm.json
           {
-            echo "# LLM eval results"
-            echo
-            echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-            echo "- Model: google_genai:$GEMINI_MODEL"
-            echo "- Claims: $LIMIT"
-            echo "- Time (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo
-            echo "## One claim: CLM-000006"
-            echo '```'
-            tail -c 6000 one_claim.txt 2>/dev/null || echo "(no output)"
-            echo '```'
-            echo
-            echo "## Golden-set eval"
-            echo '```'
-            tail -c 8000 eval.txt 2>/dev/null | tr '\r' '\n' | grep -v '^[0-9]*/[0-9]*$' || echo "(no output)"
-            echo '```'
-          } > evals/latest.md
-          cat evals/latest.md >> "$GITHUB_STEP_SUMMARY"
+            echo; echo "## Details"; echo; echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo; echo "### Intake misses"; echo '```'; grep -E "MISS|confusion|^  [a-z]+ " intake.txt || true; echo '```'
+            echo; echo "### End-to-end misses"; echo '```'; grep -E "MISS|FAILED" e2e.txt || true; echo '```'
+          } >> evals/REPORT.md
+          cat evals/REPORT.md >> "$GITHUB_STEP_SUMMARY"
       - name: Commit results
         if: always()
         run: |
           git config user.name "claimpilot-bot"
           git config user.email "claimpilot-bot@users.noreply.github.com"
-          git add -f evals/latest.md
+          git add -f evals/REPORT.md evals/intake_llm.json evals/e2e_llm.json evals/intake_scripted.json evals/e2e_scripted.json || true
           git commit -m "LLM eval results [skip ci]" || exit 0
           git pull --rebase && git push

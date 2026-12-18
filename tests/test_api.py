@@ -7,7 +7,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from claimpilot import jobs
+from claimpilot import audit, jobs
 from claimpilot import worker as worker_mod
 from claimpilot.api.app import app
 from claimpilot.config import settings
@@ -81,6 +81,7 @@ def test_submit_validation(change, msg):
 def test_process_twice_conflicts_then_review_flow():
     cid = sql("SELECT claim_id FROM eval_labels WHERE scenario='no_collision_coverage' ORDER BY claim_id "
               "OFFSET 2 LIMIT 1")[0]
+    audit.supersede_open_runs(cid)            # independent of earlier runs on this database
     assert client.post(f"/api/claims/{cid}/process").status_code == 202
     assert client.post(f"/api/claims/{cid}/process").status_code == 409          # already queued
     assert Worker("w").run_once()["outcome"] == "awaiting_approval"

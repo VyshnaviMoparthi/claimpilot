@@ -25,8 +25,15 @@ def get_graph():
     return _graph
 
 
-def _config(thread_id: str) -> dict:
-    return {"configurable": {"thread_id": thread_id}, "recursion_limit": 40}
+def _config(thread_id: str, claim_id: str, run_id: str, phase: str) -> dict:
+    """Tags + metadata show up on the LangSmith trace, so a trace can be found from a claim id or run id
+    (and the audit tables can be joined to traces)."""
+    from .llm import model_name
+    return {"configurable": {"thread_id": thread_id}, "recursion_limit": 40,
+            "run_name": f"claim {claim_id} ({phase})",
+            "tags": ["claimpilot", phase, model_name()],
+            "metadata": {"claim_id": claim_id, "run_id": run_id, "graph_version": GRAPH_VERSION,
+                         "model": model_name()}}
 
 
 def _finish(run_id: str, claim_id: str, state: dict) -> dict:
@@ -48,7 +55,8 @@ def run_claim(claim_id: str, graph=None, allow_rerun: bool = False) -> dict:
     graph = graph or get_graph()
     run_id, thread_id = audit.create_run(claim_id, GRAPH_VERSION)
     try:
-        state = graph.invoke({"claim_id": claim_id, "run_id": run_id}, config=_config(thread_id))
+        state = graph.invoke({"claim_id": claim_id, "run_id": run_id},
+                             config=_config(thread_id, claim_id, run_id, "process"))
     except Exception as e:
         log.exception("run %s failed", run_id)
         audit.finish_run(run_id, "failed", f"{type(e).__name__}: {e}")
@@ -81,7 +89,8 @@ def resume_claim(claim_id: str, review: ReviewInput | dict, graph=None) -> dict:
         raise ClaimBusy(f"{claim_id} is already being resumed")
     graph = graph or get_graph()
     try:
-        state = graph.invoke(Command(resume=review.model_dump(mode="json")), config=_config(run["thread_id"]))
+        state = graph.invoke(Command(resume=review.model_dump(mode="json")),
+                             config=_config(run["thread_id"], claim_id, str(run["run_id"]), "resume"))
     except Exception as e:
         log.exception("resume of %s failed", claim_id)
         audit.finish_run(str(run["run_id"]), "interrupted", f"resume failed: {type(e).__name__}: {e}")

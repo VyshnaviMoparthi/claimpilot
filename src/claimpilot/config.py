@@ -37,8 +37,18 @@ class Settings(BaseSettings):
     job_max_attempts: int = 3
     job_stuck_minutes: int = 15           # running longer than this = worker died; job is re-queued
 
+    langsmith_tracing: bool = False
     langsmith_api_key: str = ""
     langsmith_project: str = "claimpilot"
 
 
 settings = Settings()
+
+# LangChain/LangGraph read LangSmith settings from the process environment, not from our Settings object.
+# Export them so `LANGSMITH_TRACING=true` in .env is enough to trace every agent step and tool call.
+if settings.langsmith_tracing and settings.langsmith_api_key:
+    import os
+
+    os.environ.setdefault("LANGSMITH_TRACING", "true")
+    os.environ.setdefault("LANGSMITH_API_KEY", settings.langsmith_api_key)
+    os.environ.setdefault("LANGSMITH_PROJECT", settings.langsmith_project)

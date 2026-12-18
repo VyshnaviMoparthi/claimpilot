@@ -102,6 +102,17 @@ def _facts(state: dict) -> str:
 
 # ---------------------------------------------------------------- intake
 
+def extract_intake(claim: Claim) -> tuple[IntakeResult, AgentTrace]:
+    """The intake agent's LLM step on its own (also used by the component eval)."""
+    # Data minimization: the LLM sees the description and incident facts, never name/email/DOB.
+    user = (f"incident_type: {claim.incident_type.value}\nincident_date: {claim.incident_date}\n"
+            f"police_report: {claim.police_report}\n\nCustomer description:\n\"\"\"{claim.description}\"\"\"")
+    trace = AgentTrace()
+    result = structured_call(get_chat_model("intake"), IntakeResult,
+                             [("system", prompts.INTAKE), ("human", user)], trace)
+    return result, trace
+
+
 @traced("intake")
 def intake(state: dict) -> NodeOut:
     claim = repo.get_claim(state["claim_id"])
@@ -109,12 +120,7 @@ def intake(state: dict) -> NodeOut:
     vehicle = repo.get_vehicle(policy.vin)
     audit.set_claim_status(claim.claim_id, "in_review")
 
-    # Data minimization: the LLM sees the description and incident facts, never name/email/DOB.
-    user = (f"incident_type: {claim.incident_type.value}\nincident_date: {claim.incident_date}\n"
-            f"police_report: {claim.police_report}\n\nCustomer description:\n\"\"\"{claim.description}\"\"\"")
-    trace = AgentTrace()
-    result = structured_call(get_chat_model("intake"), IntakeResult,
-                             [("system", prompts.INTAKE), ("human", user)], trace)
+    result, trace = extract_intake(claim)
     return NodeOut(
         update={"claim": claim.model_dump(mode="json"), "policy": policy.model_dump(mode="json"),
                 "vehicle": vehicle.model_dump(mode="json"), "intake": result.model_dump(mode="json")},

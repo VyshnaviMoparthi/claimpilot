@@ -22,6 +22,7 @@ from faker import Faker
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(Path(__file__).parent))
 
 from claimpilot.domain.models import (
     Claim,
@@ -204,7 +205,8 @@ class Generator:
     def add_claim(self, scenario: str, policy: Policy, itype: IncidentType, incident: date, *,
                   use=VehicleUse.PERSONAL, damage: float | None = None, police: bool | None = None,
                   report_lag: int | None = None, rental_days: int = 0, is_fraud=False,
-                  duplicate_of: Claim | None = None) -> None:
+                  duplicate_of: Claim | None = None, description: str | None = None,
+                  eval_set: str = "standard") -> None:
         r = self.rng
         vehicle = self.vehicles[policy.vin]
         if duplicate_of is not None:
@@ -234,7 +236,7 @@ class Generator:
                 claim_id=f"CLM-{len(self.claims) + 1:06d}", policy_number=policy.policy_number,
                 incident_date=incident, reported_date=reported, incident_type=itype,
                 incident_state=next(c["state"] for c in self.customers if c["customer_id"] == policy.customer_id),
-                description=describe(r, itype, use), police_report=police,
+                description=description or describe(r, itype, use), police_report=police,
                 claimed_amount=sum((li.total for li in items), Decimal(0)),
                 rental_days=rental_days, line_items=items,
             )
@@ -246,7 +248,7 @@ class Generator:
         self.labels.append(dict(
             claim_id=claim.claim_id, scenario=scenario, expected_decision=result.decision.value,
             expected_payout=str(result.payout), needs_human_review=bool(review), is_fraud=is_fraud,
-            true_vehicle_use=use.value, reason=";".join(result.reasons),
+            true_vehicle_use=use.value, reason=";".join(result.reasons), eval_set=eval_set,
         ))
 
     # ----- scenarios -----
@@ -344,6 +346,16 @@ class Generator:
                 p = next(x for x in self.policies if x.policy_number == orig.policy_number)
                 self.add_claim(s, p, orig.incident_type, orig.incident_date, duplicate_of=orig, is_fraud=True)
 
+    def add_hard_claims(self) -> None:
+        """Messy real-world descriptions (scripts/hard_cases.py). Separate RNG: standard claims don't change."""
+        from hard_cases import HARD_CASES
+        self.rng = random.Random(7_777)
+        for category, use, itype, plan, text in HARD_CASES:
+            p = self.pick_policy([PlanCode(plan)])
+            self.add_claim(f"hard_{category}", p, IncidentType(itype), self.in_period_date(p),
+                           use=VehicleUse(use), damage=self.rng.uniform(1500, 4000), police=True,
+                           description=text, eval_set="hard")
+
     def mark_golden(self, per_scenario: int = 2, total: int = 50) -> None:
         by = {}
         for lab in self.labels:
@@ -356,6 +368,7 @@ class Generator:
         ids = {lab["claim_id"] for lab in picked[:total]}
         for lab in self.labels:
             lab["in_golden_set"] = lab["claim_id"] in ids
+            lab.setdefault("eval_set", "standard")
 
     # ----- output -----
     def write(self) -> None:
@@ -385,13 +398,17 @@ def main() -> None:
     g.make_book(a.customers)
     g.build_claims(a.claims)
     g.mark_golden()
+    g.add_hard_claims()
+    for lab in g.labels:
+        lab.setdefault("in_golden_set", False)
     g.write()
 
     print(f"customers={len(g.customers)} policies={len(g.policies)} claims={len(g.claims)}")
     print("decisions:", Counter(lab["expected_decision"] for lab in g.labels))
     print("needs review:", sum(lab["needs_human_review"] for lab in g.labels),
           "| fraud:", sum(lab["is_fraud"] for lab in g.labels),
-          "| golden:", sum(lab["in_golden_set"] for lab in g.labels))
+          "| golden:", sum(lab["in_golden_set"] for lab in g.labels),
+          "| hard:", sum(lab["eval_set"] == "hard" for lab in g.labels))
     print("scenarios:", dict(Counter(lab["scenario"] for lab in g.labels)))
 
 
