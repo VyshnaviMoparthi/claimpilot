@@ -46,7 +46,7 @@ def main() -> None:
     for i, lab in enumerate(labels, 1):
         start = time.perf_counter()
         try:
-            s = run_claim(lab["claim_id"], graph)
+            s = run_claim(lab["claim_id"], graph, allow_rerun=True)
             d = s["decision"]
             rows.append(dict(
                 claim_id=lab["claim_id"], scenario=lab["scenario"], ok=True, run_id=s["run_id"],

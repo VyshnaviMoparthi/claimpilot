@@ -16,7 +16,8 @@ dependencies = [
     "joblib>=1.4",
     "langgraph>=1.0",
     "langchain>=1.0",
-    # added in later steps: langgraph-checkpoint-postgres, fastapi, redis, langsmith
+    "langgraph-checkpoint-postgres>=3.0",
+    # added in later steps: fastapi, redis, langsmith
 ]
 
 [project.optional-dependencies]

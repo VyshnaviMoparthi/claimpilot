@@ -2,7 +2,9 @@
 
     START -> intake -> supervisor --(Send, parallel)--> coverage / fraud / estimate -> supervisor
                            |
-                           +--> decide -> END          (step 5 adds: human approval -> letter)
+                           +--> decide --(needs review)--> human_review [interrupt] --+
+                                   |                                                  v
+                                   +--(straight-through)----------------------> letter -> finalize -> END
 """
 from __future__ import annotations
 
@@ -14,7 +16,7 @@ from langgraph.graph import END, START, StateGraph
 
 from .agents import nodes
 
-GRAPH_VERSION = "0.4.0"
+GRAPH_VERSION = "0.5.0"
 
 
 class ClaimState(TypedDict, total=False):
@@ -28,6 +30,9 @@ class ClaimState(TypedDict, total=False):
     fraud: dict
     estimate: dict
     decision: dict
+    final: dict                  # decision after human review (or the recommendation, if straight-through)
+    letter: dict
+    status: str
     next_workers: list[str]
     supervisor_rounds: int
     completed: Annotated[list[str], operator.add]     # parallel workers append safely
@@ -43,11 +48,17 @@ def build_graph(checkpointer=None):
     g.add_node("fraud", nodes.fraud)
     g.add_node("estimate", nodes.estimate)
     g.add_node("decide", nodes.decide)
+    g.add_node("human_review", nodes.human_review)
+    g.add_node("letter", nodes.letter)
+    g.add_node("finalize", nodes.finalize)
 
     g.add_edge(START, "intake")
     g.add_edge("intake", "supervisor")
     g.add_conditional_edges("supervisor", nodes.route, ["coverage", "fraud", "estimate", "decide"])
     for w in nodes.WORKERS:
         g.add_edge(w, "supervisor")
-    g.add_edge("decide", END)
+    g.add_conditional_edges("decide", nodes.route_after_decide, ["human_review", "letter"])
+    g.add_edge("human_review", "letter")
+    g.add_edge("letter", "finalize")
+    g.add_edge("finalize", END)
     return g.compile(checkpointer=checkpointer or InMemorySaver())

@@ -25,14 +25,15 @@ def claim_for(scenario: str) -> str:
 
 
 def run(scenario: str) -> dict:
-    return run_claim(claim_for(scenario), build_graph())
+    return run_claim(claim_for(scenario), build_graph(), allow_rerun=True)
 
 
 # ---------------------------------------------------------------- happy paths
 
 def test_small_covered_claim_is_straight_through():
     s = run("covered_collision_small")
-    assert s["decision"]["status"] == "approved" and not s["decision"]["review_reasons"]
+    assert s["status"] == "approved" and not s["decision"]["review_reasons"]
+    assert s["final"]["decided_by"] == "auto" and s["letter"]["source"] == "llm"
     assert s["plan_history"][0]["next"] == ["coverage", "fraud"]          # parallel fan-out
     assert set(s["completed"]) == {"coverage", "fraud", "estimate"}
 
@@ -62,7 +63,8 @@ def test_audit_trail_written():
         tools = c.execute("SELECT count(*) FROM tool_calls t JOIN agent_steps s USING(step_id) WHERE s.run_id=%s",
                           (s["run_id"],)).fetchone()[0]
         status = c.execute("SELECT status FROM workflow_runs WHERE run_id=%s", (s["run_id"],)).fetchone()[0]
-    assert agents[0] == "intake" and agents[-1] == "decide" and tools >= 4 and status == "completed"
+    assert agents[0] == "intake" and agents[-3:] == ["decide", "letter", "finalize"]
+    assert tools >= 4 and status == "completed"
 
 
 # ---------------------------------------------------------------- supervisor guardrails

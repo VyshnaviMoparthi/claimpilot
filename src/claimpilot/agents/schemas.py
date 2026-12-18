@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from ..domain.models import VehicleUse
 
@@ -47,3 +47,32 @@ class FraudReview(BaseModel):
 class EstimateReview(BaseModel):
     issues: list[str] = Field(default_factory=list, description="Problems with the repair estimate, plain words")
     notes: str = Field(description="2-3 sentences for the adjuster, including the payout the tool returned")
+
+
+class CustomerLetter(BaseModel):
+    subject: str = Field(description="Short subject line")
+    body: str = Field(description="The full letter. Start with 'Dear {customer_name},' exactly, "
+                                  "and use only the dollar amounts you were given.")
+
+
+class ReviewInput(BaseModel):
+    """What the adjuster sends to resume a paused claim."""
+    action: Literal["approve", "override"] = Field(
+        description="approve = accept the recommendation as is; override = change decision and/or payout")
+    reviewer: str = Field(min_length=1, description="Adjuster id or name")
+    notes: str = ""
+    decision: Literal["approve", "deny"] | None = None
+    payout: float | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.action == "override":
+            if self.decision is None:
+                raise ValueError("override needs a decision (approve or deny)")
+            if len(self.notes.strip()) < 10:
+                raise ValueError("override needs notes explaining why (at least 10 characters)")
+            if self.decision == "approve" and self.payout is None:
+                raise ValueError("override to approve needs a payout")
+            if self.decision == "deny" and self.payout not in (None, 0):
+                raise ValueError("a denied claim must have payout 0")
+        return self

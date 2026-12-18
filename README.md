@@ -6,7 +6,7 @@ A production-style **multi-agent system for auto insurance claims**, built with 
 A supervisor agent routes each claim to specialist agents (coverage, fraud, estimate). Hard money rules
 run in code, and any risky decision pauses for a human adjuster before it is final.
 
-> Status: **Step 4 of 8 — LangGraph multi-agent workflow** ✅
+> Status: **Step 5 of 8 — human-in-the-loop with durable state** ✅
 
 ## Architecture
 
@@ -55,6 +55,39 @@ All data is synthetic and reproducible (`--seed 42`). "Today" is fixed at 2026-1
 - **Golden eval set:** 50 claims covering all 20 scenarios (`eval_labels.in_golden_set`)
 - **Fraud model training data (step 3):** Kaggle "Vehicle Insurance Claim Fraud Detection" — download manually into `data/fraud/` (gitignored)
 
+## Human-in-the-loop (step 5)
+
+```
+decide ──needs review──► human_review ── interrupt() ──► (graph paused, state in Postgres)
+   │                                                        │  adjuster: approve / override
+   │                                                        ▼
+   └──straight-through────────────────────────────► letter ──► finalize ──► END
+```
+
+- **Durable pause:** LangGraph `interrupt()` + `PostgresSaver`. A claim can wait days for an adjuster and
+  survive restarts and deploys; any process resumes it from the exact step (`resume_claim`).
+- **Adjuster actions:** `approve` (accept the recommendation) or `override` (new decision and/or payout,
+  notes required). Input is a validated Pydantic model.
+- **Payout ceiling:** even an adjuster can't pay more than vehicle value + max rental; checked before resume
+  and again inside the graph.
+- **Concurrency-safe:** resuming atomically claims the run, so two adjusters can't resolve the same claim;
+  re-running a claim supersedes its older open review, so only one review is ever pending.
+- **Idempotent:** the review node runs again on resume (that's how `interrupt` works), and the approval
+  insert is idempotent per run.
+- **Letter agent** with guardrails. The draft is rejected and replaced by a safe template if it:
+  uses a dollar amount that isn't in the decision, leaves out the payout, or mentions fraud, suspicion or
+  investigations. The LLM writes `{customer_name}` and the real name is filled in afterwards, so **customer
+  PII never reaches the LLM**.
+- Full trail: `approvals` (who decided, what changed, notes), `claim_decisions` (final decision + letter).
+
+```bash
+python scripts/review.py list                          # claims waiting for an adjuster
+python scripts/review.py show CLM-000006               # what every agent found
+python scripts/review.py approve CLM-000006 --reviewer you --notes "agree"
+python scripts/review.py override CLM-000123 --reviewer you --decision approve --payout 1500 \
+    --notes "shop invoice lower than estimate"
+```
+
 ## Multi-agent workflow (step 4)
 
 ```
@@ -62,7 +95,7 @@ START → intake → supervisor ──Send (parallel)──► coverage ─┐
                     ▲  │                    ├──► fraud ────┤
                     │  │                    └──► estimate ─┤
                     └──┼───────────────────────────────────┘
-                       └──► decide (code) → END        (step 5: human approval → letter)
+                       └──► decide (code) → [human_review] → letter → finalize → END
 ```
 
 | Node | Type | Job |
@@ -198,7 +231,7 @@ claimpilot/
 │   ├── policy_wording.py        # policy text (matches the rules engine)
 │   ├── generate_policies.py, generate_claims.py, seed_db.py
 │   ├── ingest_policies.py, train_fraud_model.py
-│   ├── run_claim.py
+│   ├── run_claim.py, review.py  # run a claim; adjuster CLI
 │   └── eval_tools.py, eval_graph.py
 ├── src/claimpilot/
 │   ├── config.py, db.py         # settings, Postgres pool
@@ -210,9 +243,10 @@ claimpilot/
 │   ├── tools/                   # LangChain tools for the agents
 │   ├── agents/                  # schemas, prompts, tool loop, nodes, scripted test model
 │   ├── llm.py                   # provider-agnostic model factory + cost tracking
-│   ├── graph.py, runner.py      # LangGraph workflow, run tracking
+│   ├── graph.py, runner.py      # LangGraph workflow, run / pause / resume
+│   ├── checkpoint.py            # Postgres checkpointer (durable state)
 │   └── audit.py                 # workflow_runs / agent_steps / tool_calls
-└── tests/                       # rules, ingestion, fraud model, tool integration
+└── tests/                       # rules, ingestion, fraud model, tools, graph, human-in-the-loop (51 tests)
 ```
 
 ## Roadmap
@@ -221,7 +255,7 @@ claimpilot/
 2. ✅ Data model + synthetic data
 3. ✅ Tools: policy RAG, fraud scorer, estimate checker
 4. ✅ LangGraph supervisor + worker agents
-5. Human-in-the-loop with Postgres checkpointer
+5. ✅ Human-in-the-loop with Postgres checkpointer + letter agent
 6. FastAPI + adjuster dashboard
 7. LangSmith tracing + eval harness on the golden set
 8. Docker, CI (GitHub Actions), cloud deploy, demo video

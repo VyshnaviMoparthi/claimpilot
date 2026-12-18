@@ -102,7 +102,7 @@ CREATE TABLE workflow_runs (
     claim_id         TEXT NOT NULL REFERENCES claims(claim_id),
     thread_id        TEXT NOT NULL,               -- LangGraph thread id (links to checkpoints)
     graph_version    TEXT NOT NULL,
-    status           TEXT NOT NULL CHECK (status IN ('running','interrupted','completed','failed')),
+    status           TEXT NOT NULL CHECK (status IN ('running','interrupted','completed','failed','superseded')),
     started_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     finished_at      TIMESTAMPTZ,
     total_tokens     INT DEFAULT 0,
@@ -142,11 +142,11 @@ CREATE TABLE tool_calls (
 CREATE TABLE approvals (
     approval_id      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     claim_id         TEXT NOT NULL REFERENCES claims(claim_id),
-    run_id           UUID NOT NULL REFERENCES workflow_runs(run_id),
+    run_id           UUID NOT NULL UNIQUE REFERENCES workflow_runs(run_id),  -- one approval per run (idempotent)
     reason_for_review TEXT NOT NULL,              -- e.g. "payout > $5,000", "fraud score 0.82"
     recommended_decision TEXT NOT NULL CHECK (recommended_decision IN ('approve','deny')),
     recommended_payout NUMERIC(12,2),
-    status           TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','edited')),
+    status           TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','overridden','superseded')),
     reviewer         TEXT,
     final_payout     NUMERIC(12,2),
     reviewer_notes   TEXT,

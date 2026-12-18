@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     llm_max_retries: int = 3
     max_tool_iterations: int = 4
     max_supervisor_rounds: int = 3
+    checkpointer: str = "postgres"        # postgres (durable) | memory (tests)
 
     google_api_key: str = Field("", validation_alias=AliasChoices("GOOGLE_API_KEY", "GEMINI_API_KEY"))
     openai_api_key: str = ""

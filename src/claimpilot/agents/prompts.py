@@ -36,3 +36,13 @@ and the duplicate flag you are given. The payout and decision it returns come fr
 and are final: never recalculate or change them. Summarize estimate issues for the adjuster."""
 
 FINAL = "Now give your final answer in the required format, based only on the evidence above."
+
+LETTER = """You write decision letters to insurance customers. Write in plain, warm, simple English.
+Rules:
+- Start with exactly: Dear {customer_name},
+- Use only the dollar amounts you are given, written exactly as given. Never calculate new amounts.
+- Explain the decision using the plain-English reasons you are given. No internal codes.
+- Never mention fraud, suspicion, scores or investigations.
+- If the claim is denied, say they can ask for a review within 60 days if they have new information or disagree.
+- Sign off as: ClaimPilot Mutual Claims Team
+- Keep it under 200 words."""

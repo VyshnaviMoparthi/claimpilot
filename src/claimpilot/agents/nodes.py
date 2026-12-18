@@ -15,19 +15,28 @@ import json
 import logging
 import time
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from .. import audit
 from .. import repository as repo
 from ..config import settings
-from ..domain import rules
-from ..domain.models import Claim, Decision, Policy, Vehicle, VehicleUse
+from ..domain import letters, rules
+from ..domain.models import Claim, Policy, Vehicle, VehicleUse
 from ..estimate.checker import EstimateReport
 from ..estimate.checker import check_estimate as run_estimate_check
 from ..fraud.scorer import score_claim
 from ..llm import get_chat_model, model_name
 from ..tools import COVERAGE_TOOLS, ESTIMATE_TOOLS, FRAUD_TOOLS
 from . import prompts
-from .schemas import CoverageResult, EstimateReview, FraudReview, IntakeResult, SupervisorPlan
+from .schemas import (
+    CoverageResult,
+    CustomerLetter,
+    EstimateReview,
+    FraudReview,
+    IntakeResult,
+    ReviewInput,
+    SupervisorPlan,
+)
 from .tool_loop import AgentTrace, run_tool_agent, structured_call
 
 log = logging.getLogger("claimpilot.nodes")
@@ -259,12 +268,119 @@ def decide(state: dict) -> NodeOut:
         review.append("estimate has errors")
 
     review = list(dict.fromkeys(review))
-    status = "awaiting_approval" if review else ("approved" if result.decision == Decision.APPROVE else "denied")
+    status = "awaiting_approval" if review else "in_review"   # finalize sets approved/denied
     audit.set_claim_status(claim.claim_id, status)
     out = {"decision": result.decision.value, "payout": str(result.payout),
            "deductible_applied": str(result.deductible_applied), "rule_reasons": result.reasons,
            "total_loss": result.total_loss, "needs_review": bool(review), "review_reasons": review,
            "status": status}
-    return NodeOut(update={"decision": out}, output=out,
+    update = {"decision": out}
+    if not review:  # straight-through: the recommendation is final
+        update["final"] = {"decision": out["decision"], "payout": out["payout"], "decided_by": "auto",
+                           "adjusted_by_reviewer": False}
+    return NodeOut(update=update, output=out,
                    reasoning=f"{result.decision.value} ${result.payout} ({', '.join(result.reasons)})"
                              + (f"; review: {'; '.join(review)}" if review else "; straight-through"))
+
+
+def route_after_decide(state: dict) -> str:
+    return "human_review" if state["decision"]["needs_review"] else "letter"
+
+
+# ---------------------------------------------------------------- human in the loop
+
+def max_payout(policy: dict, vehicle: dict) -> Decimal:
+    """Hard ceiling for any payout, including adjuster overrides: vehicle value + max rental."""
+    rental = Decimal(str(policy["rental_daily_limit"] or 0)) * rules.MAX_RENTAL_DAYS
+    return Decimal(str(vehicle["market_value"])) + rental
+
+
+def apply_review(review: ReviewInput, state: dict) -> dict:
+    d = state["decision"]
+    if review.action == "approve":
+        decision, payout = d["decision"], Decimal(d["payout"])
+    else:
+        decision = review.decision
+        payout = Decimal("0") if decision == "deny" else Decimal(str(review.payout)).quantize(Decimal("0.01"))
+    cap = max_payout(state["policy"], state["vehicle"])
+    if payout > cap:
+        raise ValueError(f"payout ${payout} is above the policy maximum ${cap}")
+    changed = decision != d["decision"] or payout != Decimal(d["payout"])
+    return {"decision": decision, "payout": str(payout), "decided_by": review.reviewer,
+            "adjusted_by_reviewer": changed, "reviewer_notes": review.notes}
+
+
+@traced("human_review")
+def human_review(state: dict) -> NodeOut:
+    from langgraph.types import interrupt
+    d = state["decision"]
+    approval_id = audit.create_approval(state["claim_id"], state["run_id"], d["review_reasons"],
+                                        d["decision"], d["payout"])
+    # Pause here. The graph state is checkpointed in Postgres; resume_claim() continues from this line.
+    payload = interrupt({
+        "approval_id": approval_id, "claim_id": state["claim_id"],
+        "recommended_decision": d["decision"], "recommended_payout": d["payout"],
+        "review_reasons": d["review_reasons"], "rule_reasons": d["rule_reasons"],
+        "coverage": (state.get("coverage") or {}).get("explanation"),
+        "fraud": (state.get("fraud") or {}).get("notes"),
+        "estimate": (state.get("estimate") or {}).get("notes"),
+    })
+    review = ReviewInput.model_validate(payload)
+    final = apply_review(review, state)
+    audit.complete_approval(approval_id, "overridden" if final["adjusted_by_reviewer"] else "approved",
+                            review.reviewer, final["payout"], review.notes)
+    return NodeOut(update={"final": final}, output=final | {"approval_id": approval_id},
+                   reasoning=f"{review.reviewer}: {review.action} -> {final['decision']} ${final['payout']}"
+                             + (f" ({review.notes})" if review.notes else ""))
+
+
+# ---------------------------------------------------------------- letter + finalize
+
+@traced("letter")
+def letter(state: dict) -> NodeOut:
+    f, d = state["final"], state["decision"]
+    payout, deductible = Decimal(f["payout"]), Decimal(d["deductible_applied"])
+    reason_codes = [] if f["adjusted_by_reviewer"] else d["rule_reasons"]
+    allowed = {payout} | ({deductible} if f["decision"] == "approve" and deductible else set())
+    reasons = letters.plain_reasons(reason_codes) or [
+        "Your claims adjuster reviewed the claim and made this decision."]
+    lines = [f"claim_id: {state['claim_id']}", f"decision: {f['decision']}",
+             f"payout: {letters.money(payout)}"]
+    if f["decision"] == "approve" and deductible:
+        lines.append(f"deductible: {letters.money(deductible)}")
+    lines.append(f"adjusted_by_reviewer: {str(f['adjusted_by_reviewer']).lower()}")
+    lines.append("reasons:\n- " + "\n- ".join(reasons))
+    user = "\n".join(lines)
+    trace, problems, source = AgentTrace(), [], "llm"
+    try:
+        drafted = structured_call(get_chat_model("letter"), CustomerLetter,
+                                  [("system", prompts.LETTER), ("human", user)], trace)
+        problems = letters.check_letter(drafted.body, allowed, f["decision"], payout)
+        subject, body = drafted.subject, drafted.body
+    except Exception as e:  # noqa: BLE001
+        problems = [f"LLM error: {type(e).__name__}"]
+    if problems:   # never send an unsafe letter: fall back to the approved template
+        source = "template"
+        subject, body = letters.template_letter(state["claim_id"], f["decision"], payout, deductible,
+                                                reason_codes, f["adjusted_by_reviewer"])
+    # PII stays out of the LLM: the real name is filled in only now.
+    name = repo.get_customer(state["policy"]["customer_id"])["full_name"]
+    body = body.replace(letters.NAME_PLACEHOLDER, name)
+    out = {"subject": subject, "body": body, "source": source, "problems": problems}
+    return NodeOut(update={"letter": out}, output={k: v for k, v in out.items() if k != "body"},
+                   reasoning=f"letter from {source}" + (f"; rejected LLM draft: {'; '.join(problems)}"
+                                                        if problems else ""),
+                   trace=trace)
+
+
+@traced("finalize")
+def finalize(state: dict) -> NodeOut:
+    f, d = state["final"], state["decision"]
+    status = "approved" if f["decision"] == "approve" else "denied"
+    denial = None if status == "approved" else (", ".join(d["rule_reasons"]) if not f["adjusted_by_reviewer"]
+                                                else f.get("reviewer_notes") or "adjuster decision")
+    audit.save_decision(state["claim_id"], f["decision"], f["payout"], f["decided_by"], denial,
+                        f"{state['letter']['subject']}\n\n{state['letter']['body']}")
+    audit.set_claim_status(state["claim_id"], status)
+    return NodeOut(update={"status": status}, output={"status": status, "decided_by": f["decided_by"]},
+                   reasoning=f"{status} ${f['payout']} by {f['decided_by']}")

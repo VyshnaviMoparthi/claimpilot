@@ -17,7 +17,14 @@ from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.runnables import RunnableLambda
 
-from .schemas import CoverageResult, EstimateReview, FraudReview, IntakeResult, SupervisorPlan
+from .schemas import (
+    CoverageResult,
+    CustomerLetter,
+    EstimateReview,
+    FraudReview,
+    IntakeResult,
+    SupervisorPlan,
+)
 
 USE_KEYWORDS = {
     "rideshare": ["uber", "lyft", "rideshare", "rider"],
@@ -129,8 +136,23 @@ def _estimate(text: str) -> EstimateReview:
                                                + ("; ".join(issues) or "Estimate looks consistent."))
 
 
+def _letter(text: str) -> CustomerLetter:
+    cid, decision, payout = _field(text, "claim_id"), _field(text, "decision"), _field(text, "payout")
+    ded = _field(text, "deductible")
+    reasons = " ".join(r[2:] for r in text.split("reasons:", 1)[-1].strip().splitlines())
+    if decision == "approve":
+        body = (f"Dear {{customer_name}},\n\nYour claim {cid} has been approved. We will pay {payout}"
+                + (f" after your {ded} deductible" if ded else "") + f".\n\n{reasons}\n\n"
+                "Sincerely,\nClaimPilot Mutual Claims Team")
+        return CustomerLetter(subject=f"Your claim {cid} is approved", body=body)
+    body = (f"Dear {{customer_name}},\n\nWe are not able to approve claim {cid}. {reasons}\n\n"
+            "You can ask for a review within 60 days if you have new information or disagree.\n\n"
+            "Sincerely,\nClaimPilot Mutual Claims Team")
+    return CustomerLetter(subject=f"Update on claim {cid}", body=body)
+
+
 STRUCTURED = {IntakeResult: _intake, SupervisorPlan: _supervisor, CoverageResult: _coverage,
-              FraudReview: _fraud, EstimateReview: _estimate}
+              FraudReview: _fraud, EstimateReview: _estimate, CustomerLetter: _letter}
 
 
 def _tool_calls(role: str, text: str) -> list[dict]:
