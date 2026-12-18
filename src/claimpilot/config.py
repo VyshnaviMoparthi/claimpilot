@@ -1,0 +1,37 @@
+from pydantic import AliasChoices, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = "postgresql://claimpilot:claimpilot@localhost:5432/claimpilot"
+    redis_url: str = "redis://localhost:6379/0"
+
+    # ---- LLM (any LangChain provider; switch with one line in .env) ----
+    # google_genai | openai | anthropic | ollama | scripted (offline test double, no API key)
+    llm_provider: str = "scripted"
+    llm_model: str = Field("gemini-3.5-flash", validation_alias=AliasChoices("LLM_MODEL", "GEMINI_MODEL"))
+    llm_temperature: float = 0.0
+    llm_timeout_s: int = 60
+    llm_max_retries: int = 3
+    max_tool_iterations: int = 4
+    max_supervisor_rounds: int = 3
+
+    google_api_key: str = Field("", validation_alias=AliasChoices("GOOGLE_API_KEY", "GEMINI_API_KEY"))
+    openai_api_key: str = ""
+    anthropic_api_key: str = ""
+    ollama_base_url: str = "http://localhost:11434"
+
+    # ---- Embeddings: hashing (offline) | openai | google ----
+    embedding_provider: str = "hashing"
+    embedding_model: str = "text-embedding-3-small"          # OpenAI embeddings
+    google_embedding_model: str = Field("gemini-embedding-001",
+                                        validation_alias=AliasChoices("GOOGLE_EMBEDDING_MODEL",
+                                                                      "GEMINI_EMBEDDING_MODEL"))
+
+    langsmith_api_key: str = ""
+    langsmith_project: str = "claimpilot"
+
+
+settings = Settings()

@@ -1,0 +1,104 @@
+name: LLM eval (Gemini)
+
+# Runs real claims through the agents with a real LLM.
+# Needs repo secret GEMINI_API_KEY (Settings -> Secrets and variables -> Actions).
+# Trigger: Actions tab -> "LLM eval (Gemini)" -> Run workflow, or push a change to .github/llm-eval-request
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Number of golden-set claims to run"
+        default: "5"
+      model:
+        description: "Gemini model"
+        default: "gemini-3.5-flash-lite"
+  push:
+    branches: [main]
+    paths: [".github/llm-eval-request"]
+
+permissions:
+  contents: write   # to commit evals/latest.md back to the repo
+
+concurrency:
+  group: llm-eval
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: claimpilot
+          POSTGRES_PASSWORD: claimpilot
+          POSTGRES_DB: claimpilot
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U claimpilot" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://claimpilot:claimpilot@localhost:5432/claimpilot
+      LLM_PROVIDER: google_genai
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ inputs.model || 'gemini-3.5-flash-lite' }}
+      EMBEDDING_PROVIDER: hashing
+      PGPASSWORD: claimpilot
+      LIMIT: ${{ inputs.limit || '5' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secret
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::Add the GEMINI_API_KEY secret in Settings -> Secrets and variables -> Actions"; exit 1
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[data,dev,google]"
+      - run: psql -h localhost -U claimpilot -d claimpilot -v ON_ERROR_STOP=1 -q -f db/schema.sql
+      - run: |
+          python scripts/generate_policies.py
+          python scripts/generate_claims.py
+          python scripts/seed_db.py
+          python scripts/ingest_policies.py
+      - name: Run one claim (staged theft demo)
+        id: one
+        continue-on-error: true
+        run: python scripts/run_claim.py CLM-000006 2>&1 | tee one_claim.txt
+      - name: Eval on golden set
+        id: eval
+        continue-on-error: true
+        run: python scripts/eval_graph.py --limit "$LIMIT" --sleep 8 2>&1 | tee eval.txt
+      - name: Write results
+        if: always()
+        run: |
+          mkdir -p evals
+          {
+            echo "# LLM eval results"
+            echo
+            echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "- Model: google_genai:$GEMINI_MODEL"
+            echo "- Claims: $LIMIT"
+            echo "- Time (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo
+            echo "## One claim: CLM-000006"
+            echo '```'
+            tail -c 6000 one_claim.txt 2>/dev/null || echo "(no output)"
+            echo '```'
+            echo
+            echo "## Golden-set eval"
+            echo '```'
+            tail -c 8000 eval.txt 2>/dev/null | tr '\r' '\n' | grep -v '^[0-9]*/[0-9]*$' || echo "(no output)"
+            echo '```'
+          } > evals/latest.md
+          cat evals/latest.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name "claimpilot-bot"
+          git config user.email "claimpilot-bot@users.noreply.github.com"
+          git add -f evals/latest.md
+          git commit -m "LLM eval results [skip ci]" || exit 0
+          git pull --rebase && git push

@@ -1,0 +1,49 @@
+[project]
+name = "claimpilot"
+version = "0.1.0"
+description = "Multi-agent auto insurance claims processing with LangGraph, human-in-the-loop approval and evals"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "psycopg[binary,pool]>=3.2",
+    "pgvector>=0.3",
+    "pypdf>=4",
+    "openai>=1.40",
+    "langchain-core>=0.3",
+    "scikit-learn>=1.5",
+    "pandas>=2.2",
+    "joblib>=1.4",
+    "langgraph>=1.0",
+    "langchain>=1.0",
+    # added in later steps: langgraph-checkpoint-postgres, fastapi, redis, langsmith
+]
+
+[project.optional-dependencies]
+google = ["langchain-google-genai>=4"]
+openai = ["langchain-openai>=1"]
+anthropic = ["langchain-anthropic>=1"]
+ollama = ["langchain-ollama>=1"]
+data = ["faker>=25", "reportlab>=4"]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+ignore = ["E501", "E702", "B905"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["E402"]   # scripts add src/ to sys.path before importing

@@ -1,0 +1,14 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+data/fraud/*.csv
+models/*.joblib
+evals/
+# generated (CI rebuilds these with the scripts)
+data/seed/
+data/policies/*.pdf
+models/

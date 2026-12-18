@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: claimpilot
+          POSTGRES_PASSWORD: claimpilot
+          POSTGRES_DB: claimpilot
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U claimpilot" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://claimpilot:claimpilot@localhost:5432/claimpilot
+      LLM_PROVIDER: scripted          # offline test model: no API key, no cost
+      EMBEDDING_PROVIDER: hashing
+      PGPASSWORD: claimpilot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[data,dev]"
+      - name: Lint
+        run: ruff check src scripts tests
+      - name: Database schema
+        run: psql -h localhost -U claimpilot -d claimpilot -v ON_ERROR_STOP=1 -q -f db/schema.sql
+      - name: Generate data, seed, ingest
+        run: |
+          python scripts/generate_policies.py
+          python scripts/generate_claims.py
+          python scripts/seed_db.py
+          python scripts/ingest_policies.py
+      - name: Tests
+        run: pytest -q
+      - name: Tool evals
+        run: python scripts/eval_tools.py
+      - name: Graph eval (scripted baseline, golden set)
+        run: python scripts/eval_graph.py
