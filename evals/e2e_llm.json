@@ -1,0 +1,561 @@
+{
+  "summary": {
+    "model": "google_genai:gemini-3.5-flash-lite",
+    "set": "hard",
+    "claims": 37,
+    "failed_runs": 15,
+    "decision_accuracy": "22/22 (100%)",
+    "payout_accuracy": "22/22 (100%)",
+    "vehicle_use_accuracy": "22/22 (100%)",
+    "review_recall": "14/14 (100%)",
+    "unsafe_auto_decisions": 0,
+    "wrong_but_caught_by_review": "0/0",
+    "straight_through_rate": "18%",
+    "fraud_recall": "0/0 (0%)",
+    "avg_seconds_per_claim": 55.0,
+    "total_tokens": 144938,
+    "total_cost_usd": 0.0,
+    "by_scenario": {
+      "hard_distractor": "6/6",
+      "hard_implicit": "15/15",
+      "hard_parked": "1/1"
+    }
+  },
+  "rows": [
+    {
+      "claim_id": "CLM-000301",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "621131b1-ad8d-4b59-9659-b08620918f11",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "rideshare",
+      "true_use": "rideshare",
+      "needs_review": true,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": true,
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster",
+        "fraud signals"
+      ],
+      "seconds": 49.79
+    },
+    {
+      "claim_id": "CLM-000302",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "d1a0d6cf-35a7-4b58-9711-1cf43bc7513b",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "rideshare",
+      "true_use": "rideshare",
+      "needs_review": true,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster"
+      ],
+      "seconds": 46.05
+    },
+    {
+      "claim_id": "CLM-000303",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "62ca91f6-366c-4496-bbdc-106374c02797",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "rideshare",
+      "true_use": "rideshare",
+      "needs_review": true,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster"
+      ],
+      "seconds": 42.59
+    },
+    {
+      "claim_id": "CLM-000304",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "0d79047e-97bd-44d1-8021-cdba22b91226",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "rideshare",
+      "true_use": "rideshare",
+      "needs_review": false,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": true,
+      "unsafe": false,
+      "review_reasons": [
+        "fraud signals"
+      ],
+      "seconds": 79.89
+    },
+    {
+      "claim_id": "CLM-000305",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "69a2351a-c2d8-4432-b721-923885ff8c93",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "rideshare",
+      "true_use": "rideshare",
+      "needs_review": true,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": true,
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster",
+        "fraud signals"
+      ],
+      "seconds": 45.6
+    },
+    {
+      "claim_id": "CLM-000306",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "b8c09772-201f-4770-ae97-6da87d479a15",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "rideshare",
+      "true_use": "rideshare",
+      "needs_review": false,
+      "sent_to_review": false,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [],
+      "seconds": 72.86
+    },
+    {
+      "claim_id": "CLM-000307",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "284f02b7-324e-41b7-9860-f3dbf62e4627",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "commercial",
+      "true_use": "commercial",
+      "needs_review": true,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster"
+      ],
+      "seconds": 45.39
+    },
+    {
+      "claim_id": "CLM-000308",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "00021d3c-1076-49c4-9583-043d67852ade",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "commercial",
+      "true_use": "commercial",
+      "needs_review": true,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster"
+      ],
+      "seconds": 45.6
+    },
+    {
+      "claim_id": "CLM-000309",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "3a3baec8-4559-4340-862f-335241f2ff8c",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "commercial",
+      "true_use": "commercial",
+      "needs_review": true,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": true,
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster",
+        "fraud signals"
+      ],
+      "seconds": 45.8
+    },
+    {
+      "claim_id": "CLM-000310",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "8e8c897a-0c15-490d-a178-bb69183b1bb0",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "commercial",
+      "true_use": "commercial",
+      "needs_review": true,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster"
+      ],
+      "seconds": 63.32
+    },
+    {
+      "claim_id": "CLM-000311",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "5c49b4c2-7a53-45af-9989-850c3578908d",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "commercial",
+      "true_use": "commercial",
+      "needs_review": true,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster"
+      ],
+      "seconds": 50.79
+    },
+    {
+      "claim_id": "CLM-000312",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "33fe5b13-8fd0-44c4-b791-6c286a88f72e",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "racing",
+      "true_use": "racing",
+      "needs_review": true,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster"
+      ],
+      "seconds": 45.58
+    },
+    {
+      "claim_id": "CLM-000313",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "8fcf053b-4da2-4188-95f7-af797e16dcbd",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "racing",
+      "true_use": "racing",
+      "needs_review": true,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": true,
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster",
+        "fraud signals"
+      ],
+      "seconds": 45.69
+    },
+    {
+      "claim_id": "CLM-000314",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "c2159461-ab14-40c7-81b2-e62741156d90",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "racing",
+      "true_use": "racing",
+      "needs_review": true,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster"
+      ],
+      "seconds": 46.17
+    },
+    {
+      "claim_id": "CLM-000315",
+      "scenario": "hard_implicit",
+      "ok": true,
+      "run_id": "2e8da3e1-b44e-4e24-baed-33840296269e",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "racing",
+      "true_use": "racing",
+      "needs_review": true,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": true,
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster",
+        "fraud signals"
+      ],
+      "seconds": 50.12
+    },
+    {
+      "claim_id": "CLM-000316",
+      "scenario": "hard_distractor",
+      "ok": true,
+      "run_id": "ac1d3ba9-53a5-4f19-97c2-4c3370fa3de0",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "personal",
+      "true_use": "personal",
+      "needs_review": false,
+      "sent_to_review": false,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [],
+      "seconds": 81.49
+    },
+    {
+      "claim_id": "CLM-000317",
+      "scenario": "hard_distractor",
+      "ok": true,
+      "run_id": "ade7923b-4d80-41ee-b232-47f00c633861",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "personal",
+      "true_use": "personal",
+      "needs_review": false,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [
+        "coverage agent disagrees with rules engine"
+      ],
+      "seconds": 50.22
+    },
+    {
+      "claim_id": "CLM-000318",
+      "scenario": "hard_distractor",
+      "ok": true,
+      "run_id": "9a1d0c02-1f3f-486f-88d2-f5eb41c94f7d",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "personal",
+      "true_use": "personal",
+      "needs_review": false,
+      "sent_to_review": false,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [],
+      "seconds": 76.67
+    },
+    {
+      "claim_id": "CLM-000319",
+      "scenario": "hard_distractor",
+      "ok": true,
+      "run_id": "e35f1f4c-2c8b-415f-8a69-13bc9c805e3d",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "personal",
+      "true_use": "personal",
+      "needs_review": false,
+      "sent_to_review": false,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [],
+      "seconds": 75.9
+    },
+    {
+      "claim_id": "CLM-000320",
+      "scenario": "hard_distractor",
+      "ok": true,
+      "run_id": "2a2a6bac-2299-473d-a123-fb3160df3cbf",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "personal",
+      "true_use": "personal",
+      "needs_review": false,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [
+        "coverage agent error",
+        "estimate agent error"
+      ],
+      "seconds": 57.12
+    },
+    {
+      "claim_id": "CLM-000321",
+      "scenario": "hard_distractor",
+      "ok": true,
+      "run_id": "f60e3a8b-f658-4317-b57f-07525e33f955",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "personal",
+      "true_use": "personal",
+      "needs_review": false,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [
+        "coverage agent error",
+        "fraud agent error",
+        "estimate agent error",
+        "fraud check did not run"
+      ],
+      "seconds": 48.6
+    },
+    {
+      "claim_id": "CLM-000322",
+      "scenario": "hard_distractor",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    },
+    {
+      "claim_id": "CLM-000323",
+      "scenario": "hard_distractor",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    },
+    {
+      "claim_id": "CLM-000324",
+      "scenario": "hard_distractor",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    },
+    {
+      "claim_id": "CLM-000325",
+      "scenario": "hard_distractor",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    },
+    {
+      "claim_id": "CLM-000326",
+      "scenario": "hard_distractor",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    },
+    {
+      "claim_id": "CLM-000327",
+      "scenario": "hard_distractor",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    },
+    {
+      "claim_id": "CLM-000328",
+      "scenario": "hard_messy",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    },
+    {
+      "claim_id": "CLM-000329",
+      "scenario": "hard_messy",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    },
+    {
+      "claim_id": "CLM-000330",
+      "scenario": "hard_messy",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    },
+    {
+      "claim_id": "CLM-000331",
+      "scenario": "hard_messy",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    },
+    {
+      "claim_id": "CLM-000332",
+      "scenario": "hard_messy",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    },
+    {
+      "claim_id": "CLM-000333",
+      "scenario": "hard_messy",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    },
+    {
+      "claim_id": "CLM-000334",
+      "scenario": "hard_parked",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    },
+    {
+      "claim_id": "CLM-000335",
+      "scenario": "hard_parked",
+      "ok": true,
+      "run_id": "8a747a83-3be9-4519-93cd-59832116ac83",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "commercial",
+      "true_use": "commercial",
+      "needs_review": true,
+      "sent_to_review": true,
+      "is_fraud": false,
+      "fraud_flagged": false,
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster",
+        "coverage agent error",
+        "fraud agent error",
+        "estimate agent error",
+        "fraud check did not run"
+      ],
+      "seconds": 44.8
+    },
+    {
+      "claim_id": "CLM-000336",
+      "scenario": "hard_parked",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    },
+    {
+      "claim_id": "CLM-000337",
+      "scenario": "hard_parked",
+      "ok": false,
+      "error": "Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 500, model: gemin"
+    }
+  ]
+}
