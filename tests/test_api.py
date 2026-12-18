@@ -1,5 +1,6 @@
 """API + worker tests: HTTP contract, idempotency, auth, and the Postgres job queue."""
 import threading
+import uuid
 from datetime import date, timedelta
 
 import psycopg
@@ -52,9 +53,10 @@ def test_health():
 
 
 def test_submit_is_idempotent_and_processed_by_worker():
-    r1 = client.post("/api/claims", json=claim_body(), headers={"Idempotency-Key": "t-idem-1"})
-    r2 = client.post("/api/claims", json=claim_body(), headers={"Idempotency-Key": "t-idem-1"})
-    assert r1.status_code == 201 and r2.json()["duplicate_submission"] is True
+    key = f"test-{uuid.uuid4()}"          # unique per run: the test must pass on a reused database too
+    r1 = client.post("/api/claims", json=claim_body(), headers={"Idempotency-Key": key})
+    r2 = client.post("/api/claims", json=claim_body(), headers={"Idempotency-Key": key})
+    assert r1.status_code == 201 and r2.status_code == 200 and r2.json()["duplicate_submission"] is True
     cid = r1.json()["claim_id"]
     assert r2.json()["claim_id"] == cid and cid.startswith("CLM-5")
     assert sql("SELECT claimed_amount FROM claims WHERE claim_id=%s", cid)[0] == 1280   # computed from items

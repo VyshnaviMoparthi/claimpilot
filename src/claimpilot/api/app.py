@@ -11,7 +11,7 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import ValidationError
 
@@ -78,13 +78,14 @@ def health():
 
 
 @app.post("/api/claims", status_code=201, response_model=ClaimCreated, tags=["claims"], dependencies=[api])
-def submit_claim(body: ClaimIn, idempotency_key: str | None = Header(default=None)):
+def submit_claim(body: ClaimIn, response: Response, idempotency_key: str | None = Header(default=None)):
     """Submit a new claim (FNOL). It is queued for the agents right away.
     Send an `Idempotency-Key` header so a retried request never creates a second claim."""
     if not repo.policy_exists(body.policy_number):
         raise HTTPException(422, f"policy {body.policy_number} not found")
     claim_id, created = repo.create_claim(body.model_dump(mode="json"), idempotency_key)
-    if not created:
+    if not created:                                    # replayed request: nothing new was created
+        response.status_code = 200
         job = jobs.latest_job(claim_id)
         return ClaimCreated(claim_id=claim_id, job_id=job and job["job_id"], status="duplicate",
                             duplicate_submission=True)
