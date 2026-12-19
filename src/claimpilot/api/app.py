@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import hmac
 import logging
+import threading
 import time
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
@@ -28,18 +30,60 @@ from .schemas import ClaimCreated, ClaimIn
 log = logging.getLogger("claimpilot.api")
 STATIC = Path(__file__).parent / "static"
 
-app = FastAPI(title="ClaimPilot", version=GRAPH_VERSION,
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """With EMBEDDED_WORKER=true the claim worker runs as a thread in this process, so the whole system fits in
+    one free web service. Locally and in Docker Compose the worker is its own process instead."""
+    worker = None
+    if settings.embedded_worker:
+        from ..worker import Worker
+        worker = Worker(worker_id=f"embedded:{uuid.uuid4().hex[:6]}")
+        threading.Thread(target=worker.run_forever, kwargs={"install_signals": False},
+                         name="claim-worker", daemon=True).start()
+        log.info("embedded worker started")
+    yield
+    if worker:
+        worker.stop()
+
+
+app = FastAPI(title="ClaimPilot", version=GRAPH_VERSION, lifespan=lifespan,
               description="Multi-agent auto insurance claims processing with human-in-the-loop review.")
 
 
 # ---------------------------------------------------------------- cross-cutting
 
+def _keys() -> list[str]:
+    return [k.strip() for k in settings.api_keys.split(",") if k.strip()]
+
+
+def has_valid_key(x_api_key: str | None) -> bool:
+    return bool(x_api_key) and any(hmac.compare_digest(x_api_key, k) for k in _keys())
+
+
 def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
-    keys = [k.strip() for k in settings.api_keys.split(",") if k.strip()]
-    if not keys:
+    """Admin endpoints (e.g. submitting new claims)."""
+    if not _keys():
         return  # auth disabled (local dev)
-    if not x_api_key or not any(hmac.compare_digest(x_api_key, k) for k in keys):
+    if not has_valid_key(x_api_key):
         raise HTTPException(401, "missing or invalid X-API-Key")
+
+
+def public_in_demo(x_api_key: str | None = Header(default=None)) -> None:
+    """In DEMO_MODE anyone can browse, process demo claims and act as adjuster; otherwise a key is required."""
+    if not settings.demo_mode:
+        require_api_key(x_api_key)
+
+
+def check_demo_budget(x_api_key: str | None) -> None:
+    """Protect the LLM quota on a public link: cap how many claims the public can process per day."""
+    if not settings.demo_mode or has_valid_key(x_api_key):
+        return
+    with connection() as conn:
+        used = conn.execute("SELECT count(*) n FROM claim_jobs WHERE created_at >= date_trunc('day', now())"
+                            ).fetchone()["n"]
+    if used >= settings.demo_daily_claim_limit:
+        raise HTTPException(429, f"Daily demo limit reached ({settings.demo_daily_claim_limit} claims). "
+                                 "Browse the processed claims, or try again tomorrow.")
 
 
 @app.middleware("http")
@@ -65,6 +109,7 @@ async def conflict(_, exc):
 
 
 api = Depends(require_api_key)
+demo = Depends(public_in_demo)
 
 
 # ---------------------------------------------------------------- endpoints
@@ -74,7 +119,8 @@ def health():
     with connection() as conn:
         conn.execute("SELECT 1")
     return {"status": "ok", "graph_version": GRAPH_VERSION, "model": model_name(),
-            "auth": "on" if settings.api_keys else "off"}
+            "auth": "on" if settings.api_keys else "off", "demo_mode": settings.demo_mode,
+            "demo_daily_claim_limit": settings.demo_daily_claim_limit if settings.demo_mode else None}
 
 
 @app.post("/api/claims", status_code=201, response_model=ClaimCreated, tags=["claims"], dependencies=[api])
@@ -92,33 +138,34 @@ def submit_claim(body: ClaimIn, response: Response, idempotency_key: str | None 
     return ClaimCreated(claim_id=claim_id, job_id=jobs.enqueue(claim_id), status="queued")
 
 
-@app.post("/api/claims/{claim_id}/process", status_code=202, tags=["claims"], dependencies=[api])
-def process_claim(claim_id: str):
+@app.post("/api/claims/{claim_id}/process", status_code=202, tags=["claims"], dependencies=[demo])
+def process_claim(claim_id: str, x_api_key: str | None = Header(default=None)):
     """Queue an existing claim for the agents (e.g. one of the seeded demo claims)."""
     repo.get_claim(claim_id)
+    check_demo_budget(x_api_key)
     run = audit.latest_run(claim_id)
     if run and run["status"] == "interrupted":
         raise ClaimBusy(f"{claim_id} is waiting for an adjuster; review it instead")
     return {"claim_id": claim_id, "job_id": jobs.enqueue(claim_id), "status": "queued"}
 
 
-@app.get("/api/claims", tags=["claims"], dependencies=[api])
+@app.get("/api/claims", tags=["claims"], dependencies=[demo])
 def list_claims(status: str | None = None, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
     return repo.list_claims(status, limit, offset)
 
 
-@app.get("/api/claims/{claim_id}", tags=["claims"], dependencies=[api])
+@app.get("/api/claims/{claim_id}", tags=["claims"], dependencies=[demo])
 def get_claim(claim_id: str):
     """The claim, every agent step and its reasoning, the review request and the final decision + letter."""
     return repo.claim_view(claim_id)
 
 
-@app.get("/api/reviews", tags=["reviews"], dependencies=[api])
+@app.get("/api/reviews", tags=["reviews"], dependencies=[demo])
 def review_queue():
     return audit.pending_approvals()
 
 
-@app.post("/api/reviews/{claim_id}", tags=["reviews"], dependencies=[api])
+@app.post("/api/reviews/{claim_id}", tags=["reviews"], dependencies=[demo])
 def submit_review(claim_id: str, body: dict):
     """Adjuster decision: `{"action": "approve", "reviewer": "..."}` or
     `{"action": "override", "reviewer": "...", "decision": "approve", "payout": 1500, "notes": "..."}`."""
@@ -134,7 +181,7 @@ def submit_review(claim_id: str, body: dict):
             "letter": state.get("letter")}
 
 
-@app.get("/api/metrics", tags=["ops"], dependencies=[api])
+@app.get("/api/metrics", tags=["ops"], dependencies=[demo])
 def metrics():
     return repo.metrics()
 

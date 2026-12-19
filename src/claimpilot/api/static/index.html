@@ -59,6 +59,8 @@
   .letter { white-space: pre-wrap; background: #faf9f6; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-size: 13.5px; }
   .err { color: var(--bad); margin-top: 8px; }
   h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 18px 0 6px; }
+  .demo { margin: 12px 24px 0; padding: 10px 14px; border-radius: 10px; background: #eef3f8; border: 1px solid #d5e1ec; color: #24425e; }
+  .demo b { color: var(--accent); }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; } .metrics { grid-template-columns: repeat(3, 1fr); } .facts { grid-template-columns: repeat(2, 1fr); } }
 </style>
 </head>
@@ -67,11 +69,12 @@
   <h1>ClaimPilot</h1><span class="sub">Adjuster workspace</span>
   <div class="right">
     <span id="model" class="chip">…</span>
-    <input id="apikey" type="password" placeholder="API key" size="14" title="Only needed when API auth is on">
+    <input id="apikey" type="password" placeholder="Admin key" size="12" title="Optional in the public demo">
     <input id="reviewer" placeholder="Your name" size="12">
   </div>
 </header>
 
+<div id="demo" class="demo" hidden></div>
 <section class="metrics" id="metrics"></section>
 
 <main>
@@ -224,7 +227,18 @@ async function refresh() {
   catch (e) { $("#queue").innerHTML = `<div class="err" style="padding:14px">${esc(e.message)}</div>`; }
 }
 
-fetch("/health").then(r => r.json()).then(h => { $("#model").textContent = h.model; $("#apikey").style.display = h.auth === "on" ? "" : "none"; });
+fetch("/health").then(r => r.json()).then(h => {
+  $("#model").textContent = h.model;
+  $("#apikey").style.display = h.auth === "on" ? "" : "none";
+  if (h.demo_mode) {
+    $("#demo").hidden = false;
+    $("#demo").innerHTML = `<b>Live demo.</b> Each claim is read by real LLM agents (${esc(h.model)}), so processing takes about a minute.
+      Try <b>CLM-000006</b> (staged theft), <b>CLM-000317</b> ("I was following a DoorDash driver": personal use) or
+      <b>CLM-000337</b> ("slick tires I run at the circuit": racing use, caught by the second check).
+      Enter your name, then approve or override.
+      Limit: ${esc(h.demo_daily_claim_limit)} claims per day. Synthetic data only.`;
+  }
+});
 refresh(); setInterval(refresh, 8000);
 </script>
 </body>

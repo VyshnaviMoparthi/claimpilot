@@ -57,9 +57,10 @@ class Worker:
             status = jobs.fail(job, f"{type(e).__name__}: {e}")
             return job | {"outcome": status, "error": str(e)}
 
-    def run_forever(self) -> None:
-        signal.signal(signal.SIGTERM, self.stop)
-        signal.signal(signal.SIGINT, self.stop)
+    def run_forever(self, install_signals: bool = True) -> None:
+        if install_signals:            # only possible in the main thread (not when embedded in the API)
+            signal.signal(signal.SIGTERM, self.stop)
+            signal.signal(signal.SIGINT, self.stop)
         log.info("worker %s started", self.worker_id)
         beat_stop = threading.Event()
         threading.Thread(target=_heartbeat, args=(beat_stop,), daemon=True).start()

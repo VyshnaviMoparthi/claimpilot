@@ -18,7 +18,9 @@ def get_pool() -> ConnectionPool:
     global _pool
     if _pool is None:
         _pool = ConnectionPool(settings.database_url, min_size=1, max_size=10,
-                               kwargs={"row_factory": dict_row}, open=True)
+                               kwargs={"row_factory": dict_row, "prepare_threshold": None}, open=True)
+        # prepare_threshold=None: no server-side prepared statements, so a pooled endpoint
+        # (PgBouncer in transaction mode, e.g. Neon's "-pooler" host) works too
         atexit.register(close_pool)
     return _pool
 

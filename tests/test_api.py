@@ -23,6 +23,8 @@ client = TestClient(app)
 def setup(monkeypatch):
     monkeypatch.setattr(settings, "llm_provider", "scripted")
     monkeypatch.setattr(settings, "api_keys", "")
+    monkeypatch.setattr(settings, "demo_mode", False)
+    monkeypatch.setattr(settings, "embedded_worker", False)
     with psycopg.connect(settings.database_url, autocommit=True) as c:   # no leftover jobs between tests
         c.execute("UPDATE claim_jobs SET status='failed', error='test cleanup' WHERE status IN ('queued','running')")
 
@@ -152,3 +154,42 @@ def test_stuck_job_is_requeued():
     sql("UPDATE claim_jobs SET started_at = now() - interval '1 hour' WHERE job_id=%s", job_id)
     assert jobs.requeue_stuck() >= 1
     assert sql("SELECT status FROM claim_jobs WHERE job_id=%s", job_id)[0] == "queued"
+
+
+
+# ---------------------------------------------------------------- public demo deployment
+
+def test_demo_mode_public_access_with_daily_cap(monkeypatch):
+    monkeypatch.setattr(settings, "api_keys", "admin")
+    monkeypatch.setattr(settings, "demo_mode", True)
+    used = sql("SELECT count(*) FROM claim_jobs WHERE created_at >= date_trunc('day', now())")[0]
+    monkeypatch.setattr(settings, "demo_daily_claim_limit", used + 1)
+    ids = [r[0] for r in psycopg.connect(settings.database_url).execute(
+        "SELECT claim_id FROM eval_labels ORDER BY claim_id OFFSET 60 LIMIT 3").fetchall()]
+    for cid in ids:
+        audit.supersede_open_runs(cid)
+
+    assert client.get("/api/metrics").status_code == 200                       # browse without a key
+    assert client.post(f"/api/claims/{ids[0]}/process").status_code == 202     # within the cap
+    r = client.post(f"/api/claims/{ids[1]}/process")
+    assert r.status_code == 429 and "Daily demo limit" in r.text               # cap protects the LLM quota
+    assert client.post(f"/api/claims/{ids[1]}/process", headers={"X-API-Key": "admin"}).status_code == 202
+    assert client.post("/api/claims", json=claim_body()).status_code == 401   # new submissions: admin only
+    assert client.get("/health").json()["demo_mode"] is True
+
+
+def test_embedded_worker_processes_queue(monkeypatch):
+    import time as _time
+    monkeypatch.setattr(settings, "embedded_worker", True)
+    monkeypatch.setattr(settings, "worker_poll_seconds", 0.2)
+    cid = sql("SELECT claim_id FROM eval_labels WHERE scenario='covered_collision_small' ORDER BY claim_id "
+              "OFFSET 5 LIMIT 1")[0]
+    audit.supersede_open_runs(cid)
+    with TestClient(app) as c:                                                 # runs the app lifespan
+        job_id = c.post(f"/api/claims/{cid}/process").json()["job_id"]
+        for _ in range(50):
+            if sql("SELECT status FROM claim_jobs WHERE job_id=%s", job_id)[0] == "done":
+                break
+            _time.sleep(0.2)
+    assert sql("SELECT status, worker_id FROM claim_jobs WHERE job_id=%s", job_id)[0] == "done"
+    assert sql("SELECT worker_id FROM claim_jobs WHERE job_id=%s", job_id)[0].startswith("embedded:")

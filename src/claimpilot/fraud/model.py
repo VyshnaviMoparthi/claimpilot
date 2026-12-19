@@ -11,15 +11,6 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-import joblib
-import pandas as pd
-from sklearn.compose import ColumnTransformer
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, roc_auc_score
-from sklearn.model_selection import train_test_split
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder
-
 from ..domain.models import Claim, PlanCode, Policy, Vehicle
 
 MODEL_DIR = Path(__file__).resolve().parents[3] / "models"
@@ -95,6 +86,16 @@ def claim_features(claim: Claim, policy: Policy, vehicle: Vehicle, prior_claims:
 # ---------- training ----------
 
 def train(csv_path: Path, seed: int = 42, model_dir: Path = MODEL_DIR) -> dict:
+    # Heavy ML imports stay inside functions: the API never pays their memory cost unless a model is used.
+    import joblib
+    import pandas as pd
+    from sklearn.compose import ColumnTransformer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import average_precision_score, roc_auc_score
+    from sklearn.model_selection import train_test_split
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import OneHotEncoder
+
     df = pd.read_csv(csv_path)
     missing = [c for c in FEATURES + [TARGET] if c not in df.columns]
     if missing:
@@ -136,11 +137,13 @@ class FraudModel:
     def load(cls) -> FraudModel | None:
         """Cached load. Returns None if no model is trained yet (scorer falls back to rules only)."""
         if cls._instance is None and MODEL_PATH.exists():
+            import joblib
             meta = json.loads(META_PATH.read_text()) if META_PATH.exists() else {}
             cls._instance = cls(joblib.load(MODEL_PATH), meta)
         return cls._instance
 
     def predict(self, features: dict) -> float:
+        import pandas as pd
         row = pd.DataFrame([features])[FEATURES]
         for c in CATEGORICAL:
             row[c] = row[c].astype(str)
