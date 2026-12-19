@@ -1,6 +1,6 @@
 """Graph nodes. LLM agents gather and judge; the `decide` node is plain code.
 
-Guardrails in this file (good to talk about in interviews):
+Guardrails in this file:
 - Supervisor output is validated: required specialists can't be skipped, finished ones can't
   repeat, estimate waits for fraud (it needs the duplicate flag), and rounds are capped.
 - Coverage citations are checked against what the search tool actually returned (grounding).

@@ -23,8 +23,8 @@ In 20 of the 37, the hidden vehicle use flips the coverage decision.
 | ↳ implicit / distractor / messy / parked | 0/15 · 0/12 · 1/6 · 1/4 | 15/15 · 12/12 · 6/6 · 3/4 |
 | Avg confidence when wrong | 0.90 (confidently wrong) | 0.90 (its one miss was confident too) |
 | End-to-end decision accuracy | 4/37 (11%) | **36/37 (97%)** |
-| **Unsafe auto-decisions** (wrong decision, no human) | **20** | **1 → 0** after the fix below |
-| Review recall | 0% | 95% → 100% |
+| **Unsafe auto-decisions** (wrong decision, no human) | **20** | **1** (0 on a targeted 13-claim re-run after the fix below; full re-run pending) |
+| Review recall | 0% | 95% |
 
 Full report: [`evals/REPORT.md`](../evals/REPORT.md). The first full run stopped after 22 claims when the free
 tier's **daily** quota (500 requests) ran out; those runs failed closed (no decision, worker retries), which is
