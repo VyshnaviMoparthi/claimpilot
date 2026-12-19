@@ -47,7 +47,7 @@ jobs:
       PGPASSWORD: claimpilot
       LIMIT: ${{ inputs.limit || '37' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Read options from the request file
         # .github/llm-eval-request may contain KEY=VALUE lines, e.g.
         #   EVAL_ARGS=--set hard --scenario hard_distractor --claims CLM-000337
