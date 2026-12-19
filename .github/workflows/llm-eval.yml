@@ -62,7 +62,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -e ".[data,dev,google]"
+      - run: |
+          pip install -r requirements-dev.lock
+          pip install --no-deps -e .
       - run: psql -h localhost -U claimpilot -d claimpilot -v ON_ERROR_STOP=1 -q -f db/schema.sql
       - run: |
           python scripts/generate_policies.py

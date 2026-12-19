@@ -1,7 +1,12 @@
-.PHONY: install up data seed ingest train eval eval-graph run test reset api worker stack
+
+.PHONY: install lock up data seed ingest train eval eval-graph run test reset api worker stack
 
 install:
-	pip install -e ".[data,dev,google,openai]"
+	pip install -r requirements-dev.lock && pip install --no-deps -e .
+
+lock:
+	uv pip compile pyproject.toml --extra data --extra google --extra openai --python-version 3.12 -o requirements.lock
+	uv pip compile pyproject.toml --extra data --extra google --extra openai --extra dev --python-version 3.12 -o requirements-dev.lock
 
 up:
 	docker compose up -d postgres

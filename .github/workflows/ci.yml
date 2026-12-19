@@ -29,10 +29,14 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - name: Install
-        run: pip install -e ".[data,dev]"
+      - name: Install (pinned versions from the lockfile)
+        run: |
+          pip install -r requirements-dev.lock
+          pip install --no-deps -e .
       - name: Lint
         run: ruff check src scripts tests
+      - name: Type check
+        run: mypy
       - name: Database schema
         run: psql -h localhost -U claimpilot -d claimpilot -v ON_ERROR_STOP=1 -q -f db/schema.sql
       - name: Generate data, seed, ingest
@@ -41,8 +45,8 @@ jobs:
           python scripts/generate_claims.py
           python scripts/seed_db.py
           python scripts/ingest_policies.py
-      - name: Tests
-        run: pytest -q
+      - name: Tests + coverage
+        run: pytest -q --cov=claimpilot --cov-report=term --cov-report=markdown-append:$GITHUB_STEP_SUMMARY
       - name: Tool evals
         run: python scripts/eval_tools.py
       - name: Graph eval + safety gate (golden set)

@@ -3,10 +3,12 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 
-# Dependencies first (better layer caching), then the code
-COPY pyproject.toml README.md ./
+# Pinned dependencies first (better layer caching, reproducible builds), then the code
+COPY requirements.lock ./
+RUN pip install -r requirements.lock
+COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
-RUN pip install ".[data,google,openai]"
+RUN pip install --no-deps .
 COPY scripts ./scripts
 COPY db ./db
 
