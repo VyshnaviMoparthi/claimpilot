@@ -2,7 +2,13 @@
 
 [← back to README](../README.md)
 
+This is the long version of how ClaimPilot fits together. The short version: LLMs read the messy parts and
+explain things, plain code handles money and the final decision, and a person signs off on anything risky.
+
 ## Original design sketch
+
+This is roughly what I drew before I wrote any code. The real graph ended up pretty close to it, which I didn't
+expect.
 
 ```
 Claim submitted (FastAPI)
@@ -25,6 +31,8 @@ Audit trail: workflow_runs → agent_steps → tool_calls
 
 ### Key design decisions
 
+Most of these came from one rule I set early. If getting it wrong costs money, the LLM doesn't get to decide it.
+
 | Decision | Why |
 |---|---|
 | Payouts and policy limits computed in code (`domain/rules.py`), not by the LLM | Money must be exact, repeatable and auditable. LLMs gather facts and explain; they don't do arithmetic on payouts. |
@@ -36,7 +44,8 @@ Audit trail: workflow_runs → agent_steps → tool_calls
 
 ## Data
 
-All data is synthetic and reproducible (`--seed 42`). "Today" is fixed at 2026-12-15.
+I generated all of it, so there's no real customer data anywhere. It's reproducible too (`--seed 42`), and
+"today" is pinned to 2026-12-15 so date rules like late reporting give the same answer every run.
 
 - **3 policy plans** as PDFs (`data/policies/`): Basic (liability only), Standard, Premium (rental, full glass, rideshare)
 - **400 customers / vehicles / policies** (active, lapsed, cancelled)
@@ -46,8 +55,8 @@ All data is synthetic and reproducible (`--seed 42`). "Today" is fixed at 2026-1
 |---|---|
 | covered collision (small / large), comprehensive, glass (Premium $0 deductible / Standard), total loss, rental (capped / not covered), rideshare on Premium, theft with police report, new-policy-but-legit | no collision / comprehensive coverage, below deductible, outside policy period, late report (>30 days), commercial or racing use, rideshare on Standard, staged theft (fraud), duplicate claim (fraud) |
 
-- **Golden eval set:** 50 claims covering all 20 scenarios (`eval_labels.in_golden_set`)
-- **Fraud model training data:** Kaggle "Vehicle Insurance Claim Fraud Detection" — download manually into `data/fraud/` (gitignored)
+- **Golden eval set:** 50 claims that cover all 20 scenarios, which I use as the CI gate (`eval_labels.in_golden_set`)
+- **Fraud model training data:** Kaggle "Vehicle Insurance Claim Fraud Detection", download manually into `data/fraud/` (gitignored)
 
 ## Multi-agent workflow
 
@@ -68,10 +77,14 @@ START → intake → supervisor ──Send (parallel)──► coverage ─┐
 | estimate | LLM + tool | Runs the estimate checker with intake's vehicle use and fraud's duplicate flag |
 | decide | **plain code** | Rules engine makes the decision and payout, then decides if a human must review |
 
-**Model-agnostic:** one line in `.env` switches between Gemini (free tier), OpenAI, Anthropic, Ollama (local) or
-`scripted`, an offline keyword-rule stand-in so tests and CI run the full graph with no API key.
+You can swap the model with one line in `.env`: Gemini (free tier), OpenAI, Anthropic, Ollama (local), or
+`scripted`. That last one is a fake model built from keyword rules. It's not smart, but it lets tests and CI run the
+whole graph without an API key.
 
 ### Guardrails
+
+I assumed every agent would get something wrong at some point, and I'd rather plan for it than hope it doesn't. This
+table is what happens when it does.
 
 | Risk | Guardrail |
 |---|---|
@@ -86,8 +99,9 @@ START → intake → supervisor ──Send (parallel)──► coverage ─┐
 | PII sent to the LLM | Data minimization: agents see incident facts, not name, email or date of birth |
 | Runaway tool loops | Hard cap on tool iterations per agent |
 
-Every step is written to `agent_steps` (input, structured output, reasoning, model, tokens, latency) and every
-tool call to `tool_calls`, so any decision can be explained later. Cost is tracked per run.
+Every step goes into `agent_steps` (input, structured output, reasoning, model, tokens, latency), and every tool
+call goes into `tool_calls`. So if someone asks "why was this claim denied?" months later, the answer's in the
+database. Cost is tracked per run too.
 
 ### Try it
 
@@ -109,10 +123,14 @@ python scripts/eval_graph.py --limit 10    # quick run (free-tier friendly)
 | Straight-through rate | 45% |
 | Fraud recall | 100% |
 
-The scripted model is keyword rules, and the synthetic descriptions are simple, so it scores perfectly.
-This proves the plumbing. The hard set in step 7 is where the LLM has to beat the keyword baseline (see Evaluation).
+Don't read too much into the 100%s. The scripted model is keyword rules and these descriptions are simple, so of
+course it gets them right. All this shows is that the plumbing works. The [hard set](evaluation.md) is where the LLM
+actually has to beat keywords.
 
 ## Human-in-the-loop
+
+When a claim needs a person, the graph stops and waits. It could be a few minutes or a few days, and I didn't want
+that to matter.
 
 ```
 decide ──needs review──► human_review ── interrupt() ──► (graph paused, state in Postgres)
@@ -121,21 +139,27 @@ decide ──needs review──► human_review ── interrupt() ──► (gr
    └──straight-through────────────────────────────► letter ──► finalize ──► END
 ```
 
-- **Durable pause:** LangGraph `interrupt()` + `PostgresSaver`. A claim can wait days for an adjuster and
-  survive restarts and deploys; any process resumes it from the exact step (`resume_claim`).
-- **Adjuster actions:** `approve` (accept the recommendation) or `override` (new decision and/or payout,
-  notes required). Input is a validated Pydantic model.
-- **Payout ceiling:** even an adjuster can't pay more than vehicle value + max rental; checked before resume
-  and again inside the graph.
-- **Concurrency-safe:** resuming atomically claims the run, so two adjusters can't resolve the same claim;
-  re-running a claim supersedes its older open review, so only one review is ever pending.
-- **Idempotent:** the review node runs again on resume (that's how `interrupt` works), and the approval
-  insert is idempotent per run.
-- **Letter agent** with guardrails. The draft is rejected and replaced by a safe template if it:
-  uses a dollar amount that isn't in the decision, leaves out the payout, or mentions fraud, suspicion or
-  investigations. The LLM writes `{customer_name}` and the real name is filled in afterwards, so **customer
-  PII never reaches the LLM**.
-- Full trail: `approvals` (who decided, what changed, notes), `claim_decisions` (final decision + letter).
+The pause uses LangGraph's `interrupt()` with `PostgresSaver`, so the state lives in Postgres, not in memory. A
+claim can sit there through restarts and deploys, and any process can pick it up again from the exact step
+(`resume_claim`).
+
+The adjuster has two choices. `approve` accepts what the agents recommended. `override` sets a new decision or
+payout, and they have to write a note saying why. Their input goes through a Pydantic model first.
+
+I didn't want an adjuster to be able to pay anything either. There's a ceiling of vehicle value plus max rental,
+and it's checked twice: before resuming and again inside the graph.
+
+Two adjusters can't resolve the same claim, because resuming locks the run atomically. If a claim gets re-run, its
+older open review is marked superseded, so there's only ever one pending. The review node also runs a second time on
+resume (that's just how `interrupt` works), so the approval insert is idempotent per run.
+
+The letter agent has its own guardrails. If its draft uses a dollar amount the decision didn't produce, leaves out
+the payout, or mentions fraud, suspicion or an investigation, it's thrown away and a safe template goes out instead.
+The LLM only ever writes `{customer_name}`. The real name gets filled in afterwards, so **customer PII never reaches
+the LLM**.
+
+Everything's recorded: `approvals` has who decided, what changed and their notes, and `claim_decisions` has the final
+decision and letter.
 
 ```bash
 python scripts/review.py list                          # claims waiting for an adjuster
@@ -147,8 +171,9 @@ python scripts/review.py override CLM-000123 --reviewer you --decision approve -
 
 ## Agent tools
 
-Six LangChain tools (`src/claimpilot/tools/`), grouped per agent. Each validates input with Pydantic,
-logs latency, and returns `{"error": ...}` instead of raising, so one bad call can't crash the graph.
+There are six LangChain tools (`src/claimpilot/tools/`), and each agent only gets the ones it needs. Every tool
+checks its input with Pydantic, logs how long it took, and returns `{"error": ...}` instead of throwing. One bad call
+shouldn't take down the whole graph.
 
 | Tool | Used by | What it does |
 |---|---|---|
@@ -160,22 +185,32 @@ logs latency, and returns `{"error": ...}` instead of raising, so one bad call c
 | `check_estimate` | Estimate | Validates the repair estimate, computes payout with the rules engine |
 
 **Policy RAG** (`rag/`)
-- PDF sections detected from font size and weight → chunks never cross sections, and every passage cites `PLAN > Section (page)`
-- Contextual chunk headers ("Premium Auto Policy | Exclusions") are embedded with the text
-- Hybrid search: pgvector cosine + Postgres full-text, fused with **weighted Reciprocal Rank Fusion**
-- Insurance glossary query expansion ("DoorDash" → commercial use, "hail" → comprehensive)
-- Always filtered to the claimant's plan; idempotent ingestion by PDF SHA-256
-- OpenAI embeddings when `OPENAI_API_KEY` is set; otherwise a deterministic offline embedder (tests and CI need no API key)
+I split the policy PDFs by their real sections, which I find from font size and bold text. That way a chunk never
+runs across two sections, and every passage can cite `PLAN > Section (page)`. Each chunk is embedded with a small
+header too, like "Premium Auto Policy | Exclusions", so it doesn't lose its context.
+
+Search is hybrid: pgvector cosine plus Postgres full-text, merged with **weighted Reciprocal Rank Fusion**. Customers
+don't use policy words, so there's a small insurance glossary that expands the query ("DoorDash" also searches
+commercial use, "hail" also searches comprehensive). Results are always filtered to the claimant's own plan. Ingestion
+is keyed by the PDF's SHA-256, so running it twice doesn't duplicate anything.
+
+`EMBEDDING_PROVIDER` picks Gemini or OpenAI embeddings. By default it's a deterministic offline embedder, which isn't
+great at meaning, but it means tests and CI don't need a key.
 
 **Fraud scorer** (`fraud/`)
-- Rule signals with weights and plain-English details: duplicate claim, new policy, theft without police report, high-value theft on a new policy, delayed report, frequent claimant
-- Optional ML model: logistic regression trained on Kaggle `fraud_oracle.csv` (~6% fraud, `class_weight="balanced"`), using only features we can also derive for our own claims, mapped into Kaggle's bins
-- Combined score = 0.75 × rules + 0.25 × model; "hard" signals always force human review
-- Runs on rules only if no model has been trained yet
+It starts with weighted rule signals, each with a plain-English reason: duplicate claim, new policy, theft with no
+police report, high-value theft on a new policy, late report, frequent claimant. On top of that there's an optional
+logistic regression trained on Kaggle's `fraud_oracle.csv`. Only about 6% of that data is fraud, so it uses
+`class_weight="balanced"`, and I only kept features I can also work out for these claims, mapped into Kaggle's bins.
+
+The final score is 0.75 × rules + 0.25 × model. I weighted the rules higher on purpose, since you can explain them.
+"Hard" signals send a claim to a human no matter what the score is. If nobody's trained the model yet, it just runs
+on the rules.
 
 **Estimate checker** (`estimate/`)
-- Checks: totals match, labor rate range, labor hours, rental rate and days, parts that don't fit the incident type (e.g. body parts on a glass claim), possible total loss
-- Then calls the rules engine. The payout it returns is authoritative: agents explain it, they don't recalculate it.
+It checks that the totals add up, that labor rate and hours look normal, the rental rate and days, and whether any
+parts don't fit the incident (body panels on a glass claim, say). It also spots a possible total loss. Then it calls
+the rules engine, and whatever payout that returns is final. The agents can explain it. They can't change it.
 
 ### Tool evals (`make eval`)
 
@@ -185,13 +220,13 @@ logs latency, and returns `{"error": ...}` instead of raising, so one bad call c
 | Fraud flag precision / recall (300 claims) | 100% / 100% |
 | Estimate decision + payout vs labels (300 claims, true vehicle use) | 300/300 |
 
-These are tool-level checks on synthetic data designed with the same rules, so high scores are expected.
-They are regression guards. The real test comes in step 7: whether the **LLM agents** extract facts
-from free text and call the tools correctly.
+These numbers look great, but they should. The data was made with the same rules the tools use. They're here to
+catch regressions, not to prove anything. The real test is whether the **LLM agents** pull the right facts out of
+messy text and call the tools correctly, and that's in [Evaluation](evaluation.md).
 
 ## Database
 
-`db/schema.sql` — Postgres 16 + pgvector
+It's all one Postgres 16 database with pgvector (`db/schema.sql`). I didn't want a separate vector store to run.
 
 - Business: `customers`, `vehicles`, `policy_plans`, `policies`, `claims`, `claim_line_items`, `claim_documents`
 - Agents & audit: `workflow_runs`, `agent_steps`, `tool_calls`
@@ -228,5 +263,5 @@ claimpilot/
 │   ├── audit.py                 # workflow_runs / agent_steps / tool_calls / approvals
 │   ├── jobs.py, worker.py       # Postgres job queue + worker process
 │   └── api/                     # FastAPI app + dashboard (static/index.html)
-└── tests/                       # rules, ingestion, fraud model, tools, graph, human-in-the-loop, API (65 tests)
+└── tests/                       # rules, ingestion, fraud model, tools, graph, human-in-the-loop, API (76 tests)
 ```

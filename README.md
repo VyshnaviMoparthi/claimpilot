@@ -2,13 +2,14 @@
 
 [![CI](https://github.com/VyshnaviMoparthi/claimpilot/actions/workflows/ci.yml/badge.svg)](https://github.com/VyshnaviMoparthi/claimpilot/actions/workflows/ci.yml)
 
-A multi-agent system that processes auto insurance claims, with a human adjuster in the loop. LLM agents read the
-claim, check the policy and look for fraud; a rules engine in code decides the outcome and the payout; anything
-risky pauses until an adjuster approves it. Built with LangGraph, FastAPI and Postgres. All data is synthetic.
+ClaimPilot processes auto insurance claims with a team of LLM agents and a human adjuster. The agents read the
+claim, check the policy and look for fraud. They don't decide anything about money, though: a rules engine in plain
+Python does that, and anything risky waits for an adjuster. It's built on LangGraph, FastAPI and Postgres, and all
+the data is made up.
 
 ![Adjuster workflow: process a claim, read each agent's findings, decide, and see the customer letter](docs/demo.gif)
 
-<sub>UI walkthrough recorded with the offline test model. With Gemini the flow is the same; the agents' text differs.</sub>
+<sub>This walkthrough was recorded with the offline test model. With Gemini it's the same flow; only the agents' wording changes.</sub>
 
 ## Why I built this
 
@@ -20,9 +21,10 @@ claim would have been paid with no human looking. That one case changed how I de
 
 ## Results
 
-Hard eval set: 37 claim descriptions written to be difficult: use implied without keywords ("a paying passenger the
-app matched me with"), misleading keywords ("I *used to* drive for Uber"), typos, and parked-car losses. In 20 of the
-37, the hidden vehicle use changes the coverage decision. Model: `gemini-3.5-flash-lite` (free tier), 19 Dec 2026.
+I tested it on 37 hard claims. These are written the way people actually write: they hint at how the car was used
+without saying it ("a paying passenger the app matched me with"), they mention Uber when it doesn't matter ("I *used
+to* drive for Uber"), and some are full of typos. In 20 of them, the hidden detail flips the decision. Model:
+`gemini-3.5-flash-lite` on the free tier, 19 Dec 2026.
 
 | | Keyword baseline | Gemini |
 |---|---|---|
@@ -30,13 +32,14 @@ app matched me with"), misleading keywords ("I *used to* drive for Uber"), typos
 | Correct decision and payout (full pipeline) | 4/37 | 36/37 |
 | Unsafe auto-decisions: wrong, and no human saw it | 20 | 1 |
 
-The one unsafe decision: "slick tires I run on weekends at the circuit" was read as personal use (it means track
-use, which is excluded) and the claim was paid automatically. The fix is a second LLM check that runs only before
-automatic approvals (`verify_approval`). On a targeted re-run of 13 claims (that claim plus the 12 with misleading
-keywords) it caught the claim and there were 0 unsafe decisions. **The full 37-claim re-run with the fix is still to
-do**, so the full-set number above is the pre-fix one. Report: [evals/REPORT.md](evals/REPORT.md).
+That 1 is the slick-tires claim. The model called it personal use, but it's track use, which the policy excludes,
+and the claim got paid without anyone checking. So now there's a second LLM check right before any automatic approval
+(`verify_approval`). I re-ran that claim plus the 12 trickiest personal ones, and it caught it: 0 unsafe decisions.
+**I haven't re-run all 37 with the fix yet**, so the table still shows the number from before it.
+Full report: [evals/REPORT.md](evals/REPORT.md).
 
-The same set scored 37/37 on intake one day and 36/37 the next, at temperature 0. One run is not proof.
+One more thing I didn't expect: the same claims scored 37/37 on intake one day and 36/37 the next, at temperature 0.
+A single good run doesn't prove much.
 
 ## How it works
 
@@ -55,35 +58,40 @@ flowchart LR
     H --> L --> Z[Final decision + audit trail]
 ```
 
-- **The LLM never computes money.** Agents extract facts (how the car was used, fraud signals, estimate problems)
-  and explain them. `domain/rules.py` makes the decision and computes the payout.
-- **The supervisor is mostly rules.** The LLM proposes the first plan (which specialists to run, in parallel or
-  not); code validates it, and every later step is determined by what has finished. An earlier version asked the
-  LLM every round, and those calls added nothing (cutting them took calls per claim from 12.2 to 8.9).
-- **Fail closed.** A crashed agent, a failed second check, or an agent disagreeing with the rules sends the claim to
-  a human. Every denial is reviewed. The fraud agent can raise a flag but not clear one. Citations the coverage agent
-  didn't actually retrieve are removed.
-- **Durable pauses.** LangGraph `interrupt()` with a Postgres checkpointer, so a claim waiting for an adjuster
-  survives restarts. Overrides are validated and capped at the policy maximum.
-- **Everything is recorded.** Each agent step, tool call, token count and adjuster decision goes to Postgres.
+The LLM never does the math on money. Agents pull out facts (how the car was used, fraud signals, problems with the
+repair estimate) and explain them, and `domain/rules.py` decides and calculates the payout.
 
-More: [architecture](docs/architecture.md) · [evaluation](docs/evaluation.md) · [API, worker, deployment](docs/operations.md)
+The supervisor is mostly rules too. The LLM picks the first plan, like which specialists to run in parallel. After
+that, code knows what's left to do. My first version asked the LLM every round, and those calls didn't change
+anything, so I cut them. That took LLM calls per claim from 12.2 to 8.9.
+
+When something goes wrong, the claim goes to a person. That covers a crashed agent, a failed second check, and an
+agent that disagrees with the rules. Every denial gets reviewed. The fraud agent can raise a flag but can't clear
+one, and if the coverage agent cites policy text it never actually retrieved, that citation is dropped.
+
+A claim waiting for an adjuster can sit there for days. It survives restarts because LangGraph saves the state in
+Postgres (`interrupt()` plus a checkpointer). Adjuster overrides are checked and can't go above the policy maximum.
+Every agent step, tool call, token count and adjuster decision is saved, so you can always see why a claim ended up
+where it did.
+
+More detail: [architecture](docs/architecture.md), [evaluation](docs/evaluation.md),
+[API, worker and deployment](docs/operations.md).
 
 ## Limitations
 
-- **The evals are self-made.** The 300 standard claims come from 20 scenario templates, and their labels come from
-  the same rules engine the system uses, so high scores there show consistency, not real-world accuracy. The 37 hard
-  cases were hand-written for this project. There is no real claims data.
-- **Small numbers.** n=37 is enough to find failures, not to estimate an accuracy rate.
-- **Confidence isn't calibrated.** The intake agent's one wrong answer came with 0.90 confidence, the same as its
-  right ones, so the low-confidence guardrail did not catch it.
-- **Prompt injection** is tested on a small adversarial set (see [evaluation](docs/evaluation.md)); a determined
-  attacker would get further than these cases.
-- **Defaults on a fresh clone:** policy search uses an offline hashing embedder (keyword-like, not semantic) unless
-  `EMBEDDING_PROVIDER` is set; the fraud score is rules only, because the ML model needs the Kaggle dataset
-  downloaded and trained separately; LLM cost is only tracked for models with prices in `llm.py` (not Gemini).
-- **Not production.** Adjusters are identified by a typed name, not a login; there are no schema migrations
-  (`schema.sql` only); the dashboard is a single static page; the free deployment sleeps when idle.
+- The evals are self-made. The 300 standard claims come from 20 templates, and their right answers come from the
+  same rules engine the system uses. So scoring well on them shows the parts agree with each other, not that it
+  works on real claims. The 37 hard cases were written for this project too. There's no real claims data here.
+- 37 is enough to find mistakes, not to tell you an accuracy rate.
+- The confidence scores don't mean much. The intake agent's one wrong answer came with 0.90 confidence, same as the
+  right ones, so the low-confidence check never fired.
+- Prompt injection is only tested on 8 cases (see [evaluation](docs/evaluation.md)). Someone determined would get
+  further.
+- A fresh clone uses an offline hashing embedder for policy search (closer to keyword search than meaning) unless
+  you set `EMBEDDING_PROVIDER`. The fraud score is rules only, because the ML model needs the Kaggle data downloaded
+  and trained by hand. And LLM cost only shows up for models with a price in `llm.py`, which doesn't include Gemini.
+- It's not production. Adjusters type their name instead of logging in, there are no schema migrations, the dashboard
+  is one static page, and the free deployment goes to sleep when nobody's using it.
 
 ## Run it
 
@@ -93,8 +101,9 @@ docker compose up --build       # Postgres, data setup, API, worker
 open http://localhost:8000      # dashboard; API docs at /docs
 ```
 
-In the dashboard, process `CLM-000006` (a staged theft), read what each agent found, then approve or override.
+Try `CLM-000006` in the dashboard. It's a staged theft. Click Process, read what each agent found, then approve or
+override it.
 
-Tests: `pytest` (70 tests; 21 run without Postgres). Evals: `python scripts/eval_graph.py --set hard`.
+Tests: `pytest` (76 tests, 21 of them run without Postgres). Evals: `python scripts/eval_graph.py --set hard`.
 
-*ClaimPilot Mutual is a fictional insurer, and the policy wording is not a real insurance contract.*
+*ClaimPilot Mutual isn't a real insurer, and the policy wording isn't a real insurance contract.*
