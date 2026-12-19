@@ -15,6 +15,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from .. import audit, jobs
@@ -61,9 +62,12 @@ def has_valid_key(x_api_key: str | None) -> bool:
 
 
 def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
-    """Admin endpoints (e.g. submitting new claims)."""
+    """Admin endpoints (e.g. submitting new claims). Fails closed: with no API_KEYS configured, every request is
+    refused unless AUTH_DISABLED=true was set on purpose (local development only)."""
     if not _keys():
-        return  # auth disabled (local dev)
+        if settings.auth_disabled:
+            return
+        raise HTTPException(401, "API_KEYS is not configured on this server")
     if not has_valid_key(x_api_key):
         raise HTTPException(401, "missing or invalid X-API-Key")
 
@@ -74,16 +78,31 @@ def public_in_demo(x_api_key: str | None = Header(default=None)) -> None:
         require_api_key(x_api_key)
 
 
-def check_demo_budget(x_api_key: str | None) -> None:
-    """Protect the LLM quota on a public link: cap how many claims the public can process per day."""
+_client_counts: dict[tuple[str, str], int] = {}
+_client_lock = threading.Lock()
+
+
+def check_demo_budget(x_api_key: str | None, client_ip: str) -> None:
+    """Protect the LLM quota on a public link: a daily cap for everyone, and a smaller one per visitor so one
+    person can't use it all. The per-visitor count is in memory (one instance; resets on restart)."""
     if not settings.demo_mode or has_valid_key(x_api_key):
         return
+    day = time.strftime("%Y-%m-%d", time.gmtime())
+    with _client_lock:
+        n = _client_counts.get((day, client_ip), 0)
+        if n >= settings.demo_per_client_limit:
+            raise HTTPException(429, f"You've processed {n} claims today, the demo limit per visitor. "
+                                     "Browse the processed claims, or try again tomorrow.")
+        for key in [k for k in _client_counts if k[0] != day]:
+            del _client_counts[key]
     with connection() as conn:
         used = conn.execute("SELECT count(*) n FROM claim_jobs WHERE created_at >= date_trunc('day', now())"
                             ).fetchone()["n"]
     if used >= settings.demo_daily_claim_limit:
         raise HTTPException(429, f"Daily demo limit reached ({settings.demo_daily_claim_limit} claims). "
                                  "Browse the processed claims, or try again tomorrow.")
+    with _client_lock:
+        _client_counts[(day, client_ip)] = _client_counts.get((day, client_ip), 0) + 1
 
 
 @app.middleware("http")
@@ -92,6 +111,14 @@ async def request_context(request: Request, call_next):
     start = time.perf_counter()
     response = await call_next(request)
     response.headers["x-request-id"] = rid
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        # The dashboard loads only its own files; inline scripts are refused (XSS backstop behind esc()).
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+            "connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
     log.info("%s %s %s %dms rid=%s", request.method, request.url.path, response.status_code,
              (time.perf_counter() - start) * 1000, rid)
     return response
@@ -116,11 +143,19 @@ demo = Depends(public_in_demo)
 
 @app.get("/health", tags=["ops"])
 def health():
+    """Liveness for the host's health checks. Says nothing about configuration."""
     with connection() as conn:
         conn.execute("SELECT 1")
-    return {"status": "ok", "graph_version": GRAPH_VERSION, "model": model_name(),
-            "auth": "on" if settings.api_keys else "off", "demo_mode": settings.demo_mode,
-            "demo_daily_claim_limit": settings.demo_daily_claim_limit if settings.demo_mode else None}
+    return {"status": "ok"}
+
+
+@app.get("/api/info", tags=["ops"], dependencies=[demo])
+def info():
+    """What the dashboard needs to know about this deployment."""
+    return {"graph_version": GRAPH_VERSION, "model": model_name(), "auth": "on" if _keys() else "off",
+            "demo_mode": settings.demo_mode,
+            "demo_daily_claim_limit": settings.demo_daily_claim_limit if settings.demo_mode else None,
+            "demo_per_client_limit": settings.demo_per_client_limit if settings.demo_mode else None}
 
 
 @app.post("/api/claims", status_code=201, response_model=ClaimCreated, tags=["claims"], dependencies=[api])
@@ -139,10 +174,10 @@ def submit_claim(body: ClaimIn, response: Response, idempotency_key: str | None 
 
 
 @app.post("/api/claims/{claim_id}/process", status_code=202, tags=["claims"], dependencies=[demo])
-def process_claim(claim_id: str, x_api_key: str | None = Header(default=None)):
+def process_claim(claim_id: str, request: Request, x_api_key: str | None = Header(default=None)):
     """Queue an existing claim for the agents (e.g. one of the seeded demo claims)."""
     repo.get_claim(claim_id)
-    check_demo_budget(x_api_key)
+    check_demo_budget(x_api_key, request.client.host if request.client else "unknown")
     run = audit.latest_run(claim_id)
     if run and run["status"] == "interrupted":
         raise ClaimBusy(f"{claim_id} is waiting for an adjuster; review it instead")
@@ -189,3 +224,6 @@ def metrics():
 @app.get("/", include_in_schema=False)
 def dashboard():
     return FileResponse(STATIC / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=STATIC), name="static")

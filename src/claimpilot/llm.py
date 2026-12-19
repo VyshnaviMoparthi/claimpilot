@@ -65,3 +65,8 @@ def model_name() -> str:
 def cost_usd(prompt_tokens: int, completion_tokens: int) -> float:
     pin, pout = PRICES.get(settings.llm_model, (0.0, 0.0))
     return round((prompt_tokens * pin + completion_tokens * pout) / 1_000_000, 6)
+
+
+def cost_tracked() -> bool:
+    """True only when we know the model's price; otherwise report tokens, not a misleading $0."""
+    return settings.llm_provider == "scripted" or settings.llm_model in PRICES

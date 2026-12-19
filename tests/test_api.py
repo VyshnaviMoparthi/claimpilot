@@ -23,6 +23,7 @@ client = TestClient(app)
 def setup(monkeypatch):
     monkeypatch.setattr(settings, "llm_provider", "scripted")
     monkeypatch.setattr(settings, "api_keys", "")
+    monkeypatch.setattr(settings, "auth_disabled", True)
     monkeypatch.setattr(settings, "demo_mode", False)
     monkeypatch.setattr(settings, "embedded_worker", False)
     with psycopg.connect(settings.database_url, autocommit=True) as c:   # no leftover jobs between tests
@@ -49,9 +50,24 @@ def claim_body(**kw) -> dict:
     return body | kw
 
 
-def test_health():
+def test_health_reveals_no_configuration():
     r = client.get("/health")
-    assert r.status_code == 200 and r.json()["status"] == "ok"
+    assert r.status_code == 200 and r.json() == {"status": "ok"}
+
+
+def test_no_keys_configured_fails_closed(monkeypatch):
+    monkeypatch.setattr(settings, "auth_disabled", False)
+    r = client.get("/api/metrics")
+    assert r.status_code == 401 and "not configured" in r.text
+
+
+def test_security_headers_and_csp():
+    r = client.get("/")
+    csp = r.headers["content-security-policy"]
+    assert "script-src 'self'" in csp and "unsafe-inline" not in csp and "frame-ancestors 'none'" in csp
+    assert r.headers["x-content-type-options"] == "nosniff" and r.headers["x-frame-options"] == "DENY"
+    assert "<script>" not in r.text and 'style="' not in r.text                  # nothing inline for CSP to block
+    assert client.get("/static/app.js").status_code == 200
 
 
 def test_submit_is_idempotent_and_processed_by_worker():
@@ -113,7 +129,8 @@ def test_api_key_auth(monkeypatch):
 
 def test_dashboard_served():
     r = client.get("/")
-    assert r.status_code == 200 and "ClaimPilot" in r.text and "esc(" in r.text
+    assert r.status_code == 200 and "ClaimPilot" in r.text
+    assert "esc(" in client.get("/static/app.js").text                         # customer text is escaped
 
 
 # ---------------------------------------------------------------- queue behaviour
@@ -175,7 +192,23 @@ def test_demo_mode_public_access_with_daily_cap(monkeypatch):
     assert r.status_code == 429 and "Daily demo limit" in r.text               # cap protects the LLM quota
     assert client.post(f"/api/claims/{ids[1]}/process", headers={"X-API-Key": "admin"}).status_code == 202
     assert client.post("/api/claims", json=claim_body()).status_code == 401   # new submissions: admin only
-    assert client.get("/health").json()["demo_mode"] is True
+    assert client.get("/api/info").json()["demo_mode"] is True
+
+
+def test_demo_per_visitor_limit(monkeypatch):
+    from claimpilot.api import app as app_mod
+    monkeypatch.setattr(settings, "api_keys", "admin")
+    monkeypatch.setattr(settings, "demo_mode", True)
+    monkeypatch.setattr(settings, "demo_daily_claim_limit", 10_000)
+    monkeypatch.setattr(settings, "demo_per_client_limit", 1)
+    monkeypatch.setattr(app_mod, "_client_counts", {})
+    ids = [r[0] for r in psycopg.connect(settings.database_url).execute(
+        "SELECT claim_id FROM eval_labels ORDER BY claim_id OFFSET 70 LIMIT 2").fetchall()]
+    for cid in ids:
+        audit.supersede_open_runs(cid)
+    assert client.post(f"/api/claims/{ids[0]}/process").status_code == 202
+    r = client.post(f"/api/claims/{ids[1]}/process")
+    assert r.status_code == 429 and "per visitor" in r.text
 
 
 def test_embedded_worker_processes_queue(monkeypatch):

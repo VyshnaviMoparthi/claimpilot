@@ -32,13 +32,15 @@ class Settings(BaseSettings):
                                                                       "GEMINI_EMBEDDING_MODEL"))
 
     # ---- API / worker ----
-    api_keys: str = ""                    # comma-separated; empty = auth off (local dev only)
+    api_keys: str = ""                    # comma-separated admin keys
+    auth_disabled: bool = False           # must be set on purpose to run without keys (local dev only)
     worker_poll_seconds: float = 2.0
     job_max_attempts: int = 3
     job_stuck_minutes: int = 15           # running longer than this = worker died; job is re-queued
     embedded_worker: bool = False         # run the worker as a thread inside the API (single free web service)
     demo_mode: bool = False               # public demo: browse/process/review without a key, with a daily cap
     demo_daily_claim_limit: int = 25      # claims the public can send to the LLM per UTC day
+    demo_per_client_limit: int = 5       # per visitor (client IP) per day
 
     langsmith_tracing: bool = False
     langsmith_api_key: str = ""

@@ -7,6 +7,7 @@ x-app: &app
       required: false
   environment:
     DATABASE_URL: postgresql://claimpilot:claimpilot@postgres:5432/claimpilot
+    AUTH_DISABLED: "true"        # local only; set API_KEYS in .env to turn auth on
 
 services:
   postgres:

@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from .db import connection
 from .domain.models import Claim, LineItem, Policy, Vehicle
+from .llm import cost_tracked
 
 
 class NotFound(LookupError):
@@ -190,6 +191,7 @@ def metrics() -> dict:
         "runs_7d": {"runs": r["runs"], "failed": r["failed"],
                     "avg_seconds": round(float(r["avg_seconds"]), 2) if r["avg_seconds"] else None,
                     "tokens": int(r["tokens"]), "cost_usd": float(r["cost"]),
+                    "cost_tracked": cost_tracked(),
                     "avg_llm_calls": round(float(r["llm_calls"]), 1) if r["llm_calls"] else None},
         "queue": q,
     }
