@@ -5,7 +5,7 @@ import json
 import logging
 import uuid
 
-from .db import connection
+from .db import connection, one
 from .llm import cost_usd
 
 log = logging.getLogger("claimpilot.audit")
@@ -42,12 +42,12 @@ def record_step(run_id: str, agent: str, *, input: dict, output: dict, reasoning
                 tool_calls: list | None = None, llm_calls: int = 0) -> None:
     try:
         with connection() as conn, conn.transaction():
-            step_id = conn.execute(
+            step_id = one(conn.execute(
                 """INSERT INTO agent_steps (run_id, agent_name, input, output, reasoning, model,
                                             prompt_tokens, completion_tokens, llm_calls, latency_ms)
                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING step_id""",
                 (run_id, agent, _j(input), _j(output), reasoning, model, prompt_tokens, completion_tokens,
-                 llm_calls, latency_ms)).fetchone()["step_id"]
+                 llm_calls, latency_ms)).fetchone())["step_id"]
             for t in tool_calls or []:
                 conn.execute("INSERT INTO tool_calls (step_id, tool_name, arguments, result, success, latency_ms) "
                              "VALUES (%s,%s,%s,%s,%s,%s)",
@@ -69,7 +69,8 @@ def create_approval(claim_id: str, run_id: str, reasons: list[str], decision: st
             """INSERT INTO approvals (claim_id, run_id, reason_for_review, recommended_decision, recommended_payout)
                VALUES (%s,%s,%s,%s,%s) ON CONFLICT (run_id) DO NOTHING""",
             (claim_id, run_id, "; ".join(reasons), decision, payout))
-        return str(conn.execute("SELECT approval_id FROM approvals WHERE run_id=%s", (run_id,)).fetchone()["approval_id"])
+        row = one(conn.execute("SELECT approval_id FROM approvals WHERE run_id=%s", (run_id,)).fetchone())
+        return str(row["approval_id"])
 
 
 def complete_approval(approval_id: str, status: str, reviewer: str, final_payout, notes: str) -> None:

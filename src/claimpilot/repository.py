@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from decimal import Decimal
 
-from .db import connection
+from .db import connection, one
 from .domain.models import Claim, LineItem, Policy, Vehicle
 from .llm import cost_tracked
 
@@ -89,7 +89,7 @@ def create_claim(data: dict, idempotency_key: str | None) -> tuple[str, bool]:
             row = conn.execute("SELECT claim_id FROM claims WHERE idempotency_key=%s", (idempotency_key,)).fetchone()
             if row:
                 return row["claim_id"], False
-        claim_id = "CLM-%06d" % conn.execute("SELECT nextval('claim_number_seq') n").fetchone()["n"]
+        claim_id = "CLM-%06d" % one(conn.execute("SELECT nextval('claim_number_seq') n").fetchone())["n"]
         items = data["line_items"]
         claimed = data.get("claimed_amount")
         if claimed is None:
@@ -132,7 +132,7 @@ def claim_view(claim_id: str) -> dict:
     policy = get_policy(claim.policy_number)
     vehicle = get_vehicle(policy.vin)
     with connection() as conn:
-        status = conn.execute("SELECT status FROM claims WHERE claim_id=%s", (claim_id,)).fetchone()["status"]
+        status = one(conn.execute("SELECT status FROM claims WHERE claim_id=%s", (claim_id,)).fetchone())["status"]
         run = conn.execute("""SELECT run_id, status, graph_version, started_at, finished_at, total_tokens,
                                      total_cost_usd, error FROM workflow_runs WHERE claim_id=%s
                               ORDER BY started_at DESC LIMIT 1""", (claim_id,)).fetchone()
@@ -157,13 +157,13 @@ def metrics() -> dict:
     with connection() as conn:
         by_status = {r["status"]: r["n"] for r in conn.execute(
             "SELECT status, count(*) n FROM claims GROUP BY status").fetchall()}
-        d = conn.execute("""SELECT count(*) total,
+        d = one(conn.execute("""SELECT count(*) total,
                                    count(*) FILTER (WHERE decided_by = 'auto') auto,
                                    count(*) FILTER (WHERE decision = 'approve') approved,
                                    coalesce(sum(payout_amount), 0) paid
-                            FROM claim_decisions""").fetchone()
+                            FROM claim_decisions""").fetchone())
         # Agent time = run start -> decide step. Human wait time is measured separately (approvals).
-        r = conn.execute("""SELECT count(*) runs,
+        r = one(conn.execute("""SELECT count(*) runs,
                                    count(*) FILTER (WHERE r.status='failed') failed,
                                    avg(extract(epoch FROM d.created_at - r.started_at)) avg_seconds,
                                    coalesce(sum(r.total_tokens), 0) tokens,
@@ -171,13 +171,13 @@ def metrics() -> dict:
                                    avg(r.llm_calls) FILTER (WHERE r.status <> 'failed') llm_calls
                             FROM workflow_runs r
                             LEFT JOIN agent_steps d ON d.run_id = r.run_id AND d.agent_name = 'decide'
-                            WHERE r.started_at > now() - interval '7 days'""").fetchone()
-        a = conn.execute("""SELECT count(*) FILTER (WHERE status='pending') pending,
+                            WHERE r.started_at > now() - interval '7 days'""").fetchone())
+        a = one(conn.execute("""SELECT count(*) FILTER (WHERE status='pending') pending,
                                    count(*) FILTER (WHERE status='overridden') overridden,
                                    count(*) FILTER (WHERE status IN ('approved','overridden')) reviewed,
                                    avg(extract(epoch FROM decided_at - requested_at) / 60)
                                        FILTER (WHERE status IN ('approved','overridden')) avg_review_minutes
-                            FROM approvals""").fetchone()
+                            FROM approvals""").fetchone())
         q = {x["status"]: x["n"] for x in conn.execute(
             "SELECT status, count(*) n FROM claim_jobs GROUP BY status").fetchall()}
     return {

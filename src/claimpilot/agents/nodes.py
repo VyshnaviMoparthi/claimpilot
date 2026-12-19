@@ -180,7 +180,9 @@ def supervisor(state: dict) -> NodeOut:
     rounds = state.get("supervisor_rounds", 0)
     trace = None
     if rounds >= settings.max_supervisor_rounds:
-        nxt, rationale, source, notes = [], "round limit reached", "guardrail", []
+        nxt: list[str] = []
+        notes: list[str] = []
+        rationale, source = "round limit reached", "guardrail"
     elif rounds >= 1:
         # After the first plan, the next step is fully determined by what's done and what coverage found.
         # Asking the LLM here costs a call and can only be overruled by the guardrails anyway.
@@ -198,7 +200,8 @@ def supervisor(state: dict) -> NodeOut:
             trace = AgentTrace()
             plan = structured_call(get_chat_model("supervisor"), SupervisorPlan,
                                    [("system", prompts.SUPERVISOR), ("human", user)], trace)
-            proposed, rationale, source = ([] if plan.done else list(plan.next_workers)), plan.rationale, "llm"
+            proposed: list[str] = [] if plan.done else [str(w) for w in plan.next_workers]
+            rationale, source = plan.rationale, "llm"
         except Exception as e:  # noqa: BLE001 - fall back to a safe fixed plan
             log.warning("supervisor LLM failed, using default plan: %s", e)
             proposed, rationale, source = _default_plan(done), f"fallback plan ({type(e).__name__})", "fallback"

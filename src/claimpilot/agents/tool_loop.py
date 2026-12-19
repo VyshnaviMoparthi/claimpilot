@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass, field
-from typing import TypeVar
+from typing import TypeVar, cast
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
@@ -55,7 +55,7 @@ class AgentTrace:
 
 def structured_call(model: BaseChatModel, schema: type[T], messages: list, trace: AgentTrace) -> T:
     trace.llm_calls += 1
-    out = model.with_structured_output(schema, include_raw=True).invoke(messages)
+    out = cast(dict, model.with_structured_output(schema, include_raw=True).invoke(messages))
     trace.usage.add(out.get("raw"))
     parsed = out.get("parsed")
     if parsed is None:

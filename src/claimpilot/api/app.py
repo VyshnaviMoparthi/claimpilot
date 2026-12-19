@@ -22,7 +22,7 @@ from .. import audit, jobs
 from .. import repository as repo
 from ..agents.schemas import ReviewInput
 from ..config import settings
-from ..db import connection
+from ..db import connection, one
 from ..graph import GRAPH_VERSION
 from ..llm import model_name
 from ..runner import ClaimBusy, resume_claim
@@ -58,7 +58,7 @@ def _keys() -> list[str]:
 
 
 def has_valid_key(x_api_key: str | None) -> bool:
-    return bool(x_api_key) and any(hmac.compare_digest(x_api_key, k) for k in _keys())
+    return x_api_key is not None and any(hmac.compare_digest(x_api_key, k) for k in _keys())
 
 
 def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
@@ -96,8 +96,8 @@ def check_demo_budget(x_api_key: str | None, client_ip: str) -> None:
         for key in [k for k in _client_counts if k[0] != day]:
             del _client_counts[key]
     with connection() as conn:
-        used = conn.execute("SELECT count(*) n FROM claim_jobs WHERE created_at >= date_trunc('day', now())"
-                            ).fetchone()["n"]
+        used = one(conn.execute("SELECT count(*) n FROM claim_jobs WHERE created_at >= date_trunc('day', now())"
+                                ).fetchone())["n"]
     if used >= settings.demo_daily_claim_limit:
         raise HTTPException(429, f"Daily demo limit reached ({settings.demo_daily_claim_limit} claims). "
                                  "Browse the processed claims, or try again tomorrow.")
@@ -168,7 +168,7 @@ def submit_claim(body: ClaimIn, response: Response, idempotency_key: str | None 
     if not created:                                    # replayed request: nothing new was created
         response.status_code = 200
         job = jobs.latest_job(claim_id)
-        return ClaimCreated(claim_id=claim_id, job_id=job and job["job_id"], status="duplicate",
+        return ClaimCreated(claim_id=claim_id, job_id=job["job_id"] if job else None, status="duplicate",
                             duplicate_submission=True)
     return ClaimCreated(claim_id=claim_id, job_id=jobs.enqueue(claim_id), status="queued")
 

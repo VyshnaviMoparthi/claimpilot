@@ -34,12 +34,12 @@ class Chunk:
 
 def _extract_sections(pdf_path: Path) -> list[tuple[str, int, str]]:
     """Return (section, first_page, text) in document order."""
-    sections: list[list] = []
-    current: list | None = None
+    sections: list[tuple[str, int, list[str]]] = []
+    current: tuple[str, int, list[str]] | None = None
 
     reader = PdfReader(str(pdf_path))
     for page_no, page in enumerate(reader.pages, start=1):
-        pieces: list[tuple[float, str]] = []
+        pieces: list[tuple[float, bool, str]] = []
 
         def visit(text, cm, tm, font_dict, font_size, pieces=pieces):
             if text and text.strip():
@@ -53,7 +53,7 @@ def _extract_sections(pdf_path: Path) -> list[tuple[str, int, str]]:
             if size >= SKIP_MIN_SIZE:
                 continue
             if bold and size >= HEADING_MIN_SIZE:
-                current = [text, page_no, []]
+                current = (text, page_no, [])
                 sections.append(current)
             elif current is not None:
                 current[2].append(text)

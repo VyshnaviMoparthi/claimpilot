@@ -62,7 +62,7 @@ class GoogleEmbedder:
         from langchain_google_genai import GoogleGenerativeAIEmbeddings
         model = model or settings.google_embedding_model
         self.name = model
-        self.client = GoogleGenerativeAIEmbeddings(model=model, google_api_key=settings.google_api_key)
+        self.client = GoogleGenerativeAIEmbeddings(model=model, api_key=settings.google_api_key)
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         vecs = self.client.embed_documents(texts, output_dimensionality=DIM)

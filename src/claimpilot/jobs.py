@@ -10,7 +10,7 @@ from __future__ import annotations
 import psycopg
 
 from .config import settings
-from .db import connection
+from .db import connection, one
 
 
 class JobExists(RuntimeError):
@@ -20,8 +20,8 @@ class JobExists(RuntimeError):
 def enqueue(claim_id: str) -> int:
     with connection() as conn:
         try:
-            return conn.execute("INSERT INTO claim_jobs (claim_id) VALUES (%s) RETURNING job_id",
-                                (claim_id,)).fetchone()["job_id"]
+            return one(conn.execute("INSERT INTO claim_jobs (claim_id) VALUES (%s) RETURNING job_id",
+                                    (claim_id,)).fetchone())["job_id"]
         except psycopg.errors.UniqueViolation as e:
             conn.rollback()
             raise JobExists(f"{claim_id} is already queued or being processed") from e

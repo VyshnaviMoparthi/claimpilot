@@ -72,7 +72,7 @@ def validate_review(claim_id: str, review: ReviewInput) -> None:
         policy = repo.get_policy(claim.policy_number)
         vehicle = repo.get_vehicle(policy.vin)
         cap = max_payout(policy.model_dump(mode="json"), vehicle.model_dump(mode="json"))
-        if review.payout > float(cap):
+        if review.payout is None or review.payout > float(cap):
             raise ValueError(f"payout ${review.payout:,.2f} is above the policy maximum ${cap:,.2f}")
 
 
