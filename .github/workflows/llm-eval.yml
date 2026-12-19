@@ -85,9 +85,9 @@ jobs:
       - name: Write report
         if: always()
         run: |
-          [ -z "$SKIP_INTAKE" ] || rm -f evals/intake_llm.json evals/intake_scripted.json
-          python scripts/eval_report.py --baseline-intake evals/intake_scripted.json --llm-intake evals/intake_llm.json \
-              --baseline-e2e evals/e2e_scripted.json --llm-e2e evals/e2e_llm.json
+          INTAKE_ARGS=""
+          [ -n "$SKIP_INTAKE" ] || INTAKE_ARGS="--baseline-intake evals/intake_scripted.json --llm-intake evals/intake_llm.json"
+          python scripts/eval_report.py $INTAKE_ARGS --baseline-e2e evals/e2e_scripted.json --llm-e2e evals/e2e_llm.json
           {
             echo; echo "## Details"; echo; echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo; echo "- Options: ${EVAL_ARGS:-full hard set}${SKIP_INTAKE:+, intake eval skipped}"
@@ -107,4 +107,4 @@ jobs:
             [ -f "$f" ] && git add -f "$f"
           done
           git commit -m "LLM eval results [skip ci]" || exit 0
-          git pull --rebase && git push
+          git pull --rebase --autostash && git push

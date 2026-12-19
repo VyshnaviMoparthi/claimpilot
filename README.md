@@ -87,16 +87,16 @@ In 20 of the 37, the hidden vehicle use flips the coverage decision.
 
 | | Keyword baseline | Gemini |
 |---|---|---|
-| Intake: vehicle-use extraction | 2/37 (5%) | **37/37 (100%)** |
-| ↳ implicit / distractor / messy / parked | 0/15 · 0/12 · 1/6 · 1/4 | 15/15 · 12/12 · 6/6 · 4/4 |
-| Avg confidence when wrong | 0.90 (confidently wrong) | — (never wrong) |
-| End-to-end decision accuracy | 4/37 (11%) | **22/22 (100%)** of completed runs |
-| **Unsafe auto-decisions** (wrong decision, no human) | **20** | **0** |
-| Review recall | 0% | 100% |
+| Intake: vehicle-use extraction | 2/37 (5%) | **36/37 (97%)** (37/37 on another day) |
+| ↳ implicit / distractor / messy / parked | 0/15 · 0/12 · 1/6 · 1/4 | 15/15 · 12/12 · 6/6 · 3/4 |
+| Avg confidence when wrong | 0.90 (confidently wrong) | 0.90 (its one miss was confident too) |
+| End-to-end decision accuracy | 4/37 (11%) | **36/37 (97%)** |
+| **Unsafe auto-decisions** (wrong decision, no human) | **20** | **1 → 0** after the fix below |
+| Review recall | 0% | 95% → 100% |
 
-Full report: [`evals/REPORT.md`](evals/REPORT.md). 15 of 37 end-to-end runs stopped when the free tier's
-**daily** quota (500 requests) ran out; they failed closed (no decision, worker retries), which is the
-intended behaviour.
+Full report: [`evals/REPORT.md`](evals/REPORT.md). The first full run stopped after 22 claims when the free
+tier's **daily** quota (500 requests) ran out; those runs failed closed (no decision, worker retries), which is
+the intended behaviour. The numbers above are from the complete re-run the next day.
 
 ### What the evals changed
 
@@ -112,7 +112,10 @@ intended behaviour.
   "slick tires I run on weekends at the circuit" as personal use and the claim was paid with no human. The
   only path with no human is automatic approval, so that path now gets a second, deliberately broad LLM read
   of the description (`verify_approval`). Any sign of non-personal use, or a failed check, goes to a human.
-  It costs about one extra call, on automatic approvals only.
+  It costs about one extra call, on automatic approvals only. Targeted Gemini re-run (the missed claim + the
+  12 distractor claims, which are genuinely personal but mention Uber, DoorDash, etc.): **unsafe
+  auto-decisions 1 → 0**, the racing claim was caught by the second check, and 8 of 12 distractors still went
+  straight through (62%).
 - **LLM answers vary between runs:** the same hard set scored 37/37 on intake one day and 36/37 the next.
   One good run is not proof, which is why the safety gate exists.
 - **Defense in depth worked:** on "I was *following* a DoorDash driver", the coverage agent disagreed with the
