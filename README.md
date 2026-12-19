@@ -10,11 +10,13 @@ risky pauses until an adjuster approves it. Built with LangGraph, FastAPI and Po
 
 <sub>UI walkthrough recorded with the offline test model. With Gemini the flow is the same; the agents' text differs.</sub>
 
-<!--
-  TODO(Vyshnavi): 3-5 sentences in your own words.
-  Why this project (and why not supply chain), what you expected to be hard, what actually was,
-  and the one thing that surprised you most.
--->
+## Why I built this
+
+I've worked on supply chain and finance projects, and for this one I wanted to try a domain I didn't know. Insurance
+claims have strict rules about money, so it was a good test: can agents make these decisions safely? I expected the
+agents to be the hard part, but most of the time went into deciding what the LLM should not do. The moment that stuck
+with me: a customer wrote "slick tires I run on weekends at the circuit", the model read it as normal driving, and the
+claim would have been paid with no human looking. That one case changed how I designed the approval path.
 
 ## Results
 
