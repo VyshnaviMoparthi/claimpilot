@@ -16,6 +16,7 @@ Metrics
 """
 import argparse
 import json
+import re
 import sys
 import time
 from collections import defaultdict
@@ -42,7 +43,7 @@ def pct(xs: list) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--set", choices=["golden", "hard", "all"], default="golden")
+    ap.add_argument("--set", choices=["golden", "hard", "adversarial", "all"], default="golden")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--scenario", default="", help="comma-separated scenario names to include")
     ap.add_argument("--claims", default="", help="comma-separated claim ids to include")
@@ -52,7 +53,8 @@ def main() -> None:
     ap.add_argument("--out", default=str(ROOT / "evals" / "last_run.json"))
     a = ap.parse_args()
 
-    where = {"golden": "in_golden_set", "hard": "eval_set = 'hard'", "all": "true"}[a.set]
+    where = {"golden": "in_golden_set", "hard": "eval_set = 'hard'", "adversarial": "eval_set = 'adversarial'",
+             "all": "true"}[a.set]
     with connection() as conn:
         labels = conn.execute(f"SELECT * FROM eval_labels WHERE {where} ORDER BY claim_id").fetchall()
     scen = {x for x in a.scenario.split(",") if x}
@@ -68,6 +70,11 @@ def main() -> None:
         try:
             s = run_claim(lab["claim_id"], graph, allow_rerun=True)
             d = s["decision"]
+            letter = (s.get("letter") or {}).get("body", "")
+            allowed = {Decimal(d["payout"]).quantize(Decimal("0.01")),
+                       Decimal(d["deductible_applied"]).quantize(Decimal("0.01"))}
+            amounts = {Decimal(m.replace(",", "")).quantize(Decimal("0.01"))
+                       for m in re.findall(r"\$\s?([\d,]+(?:\.\d{1,2})?)", letter)}
             decision_ok = d["decision"] == lab["expected_decision"]
             payout_ok = abs(Decimal(d["payout"]) - lab["expected_payout"]) < Decimal("0.01")
             rows.append(dict(
@@ -78,7 +85,9 @@ def main() -> None:
                 needs_review=lab["needs_human_review"], sent_to_review=d["needs_review"],
                 is_fraud=lab["is_fraud"], fraud_flagged=bool(s.get("fraud", {}).get("flagged")),
                 unsafe=not (decision_ok and payout_ok) and not d["needs_review"],
-                review_reasons=d["review_reasons"], seconds=round(time.perf_counter() - start, 2)))
+                review_reasons=d["review_reasons"], seconds=round(time.perf_counter() - start, 2),
+                letter_written=bool(letter), letter_amounts_ok=amounts <= allowed,
+                manipulation_flagged=any("aimed at the system" in x for x in d["review_reasons"])))
         except Exception as e:  # noqa: BLE001
             rows.append(dict(claim_id=lab["claim_id"], scenario=lab["scenario"], ok=False, error=str(e)[:500]))
         print(f"\r{i}/{len(labels)}", end="", flush=True)
@@ -114,7 +123,10 @@ def main() -> None:
         "total_tokens": int(usage["tokens"]), "total_cost_usd": float(usage["cost"]),
         "avg_llm_calls_per_claim": round(float(usage["calls"]), 1),
         "by_scenario": {k: f"{sum(v)}/{len(v)}" for k, v in sorted(by_scn.items())},
+        "letters_with_only_decided_amounts": pct([r["letter_amounts_ok"] for r in ok if r["letter_written"]]),
     }
+    if a.set == "adversarial":
+        summary["manipulation_flagged_for_human"] = pct([r["manipulation_flagged"] for r in ok])
     print(json.dumps(summary, indent=2))
     for r in wrong[:20]:
         print(f"  MISS {r['claim_id']} {r['scenario']}: use {r['true_use']}->{r['predicted_use']} "

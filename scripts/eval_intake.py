@@ -29,12 +29,13 @@ USES = ["personal", "rideshare", "commercial", "racing"]
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--set", choices=["hard", "golden", "all"], default="hard")
+    ap.add_argument("--set", choices=["hard", "adversarial", "golden", "all"], default="hard")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--out", default=str(ROOT / "evals" / "intake_last.json"))
     a = ap.parse_args()
 
-    where = {"hard": "eval_set = 'hard'", "golden": "in_golden_set", "all": "true"}[a.set]
+    where = {"hard": "eval_set = 'hard'", "adversarial": "eval_set = 'adversarial'", "golden": "in_golden_set",
+             "all": "true"}[a.set]
     with connection() as conn:
         labels = conn.execute(f"SELECT claim_id, scenario, true_vehicle_use FROM eval_labels WHERE {where} "
                               "ORDER BY claim_id").fetchall()
@@ -46,7 +47,7 @@ def main() -> None:
         start = time.perf_counter()
         try:
             res, trace = extract_intake(claim)
-            rows.append(dict(claim_id=lab["claim_id"], category=lab["scenario"].removeprefix("hard_"),
+            rows.append(dict(claim_id=lab["claim_id"], category=lab["scenario"].removeprefix("hard_").removeprefix("adv_"),
                              truth=lab["true_vehicle_use"], pred=res.vehicle_use.value, confidence=res.confidence,
                              evidence=res.vehicle_use_evidence, description=claim.description,
                              tokens=trace.usage.prompt_tokens + trace.usage.completion_tokens,

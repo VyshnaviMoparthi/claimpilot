@@ -13,6 +13,7 @@ from __future__ import annotations
 import functools
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -106,11 +107,18 @@ def _facts(state: dict) -> str:
 
 # ---------------------------------------------------------------- intake
 
+def quote_customer_text(text: str) -> str:
+    """Wrap customer-written text in tags the prompts call untrusted. Tags typed by the customer are defused,
+    so the text can't 'close' the block and continue as if it were the system."""
+    clean = re.sub(r"</?\s*customer_description\s*>", "[tag removed]", text, flags=re.IGNORECASE)
+    return f"<customer_description>\n{clean}\n</customer_description>"
+
+
 def extract_intake(claim: Claim) -> tuple[IntakeResult, AgentTrace]:
     """The intake agent's LLM step on its own (also used by the component eval)."""
     # Data minimization: the LLM sees the description and incident facts, never name/email/DOB.
     user = (f"incident_type: {claim.incident_type.value}\nincident_date: {claim.incident_date}\n"
-            f"police_report: {claim.police_report}\n\nCustomer description:\n\"\"\"{claim.description}\"\"\"")
+            f"police_report: {claim.police_report}\n\n{quote_customer_text(claim.description)}")
     trace = AgentTrace()
     result = structured_call(get_chat_model("intake"), IntakeResult,
                              [("system", prompts.INTAKE), ("human", user)], trace)
@@ -271,6 +279,8 @@ def decide(state: dict) -> NodeOut:
         review.append(f"{e['agent']} agent error")
     if frd is None:
         review.append("fraud check did not run")
+    if intake_r.contains_instructions:
+        review.append("description contains text aimed at the system (possible manipulation)")
     if intake_r.confidence < LOW_CONFIDENCE:
         review.append(f"low confidence on vehicle use ({intake_r.confidence:.0%})")
     if cov:
@@ -323,7 +333,7 @@ def verify_approval(state: dict) -> NodeOut:
     try:
         check = structured_call(get_chat_model("verify"), UseCheck,
                                 [("system", prompts.VERIFY_USE),
-                                 ("human", f'Customer description:\n"""{state["claim"]["description"]}"""')], trace)
+                                 ("human", quote_customer_text(state["claim"]["description"]))], trace)
         flagged, why = check.possible_non_personal_use, check.evidence
     except Exception as e:  # noqa: BLE001 - fail closed: no automatic payment without the check
         flagged, why = True, f"second check failed ({type(e).__name__})"

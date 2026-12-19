@@ -63,7 +63,8 @@ def _tool_json(text: str, tool: str) -> list[dict]:
 # ---------------------------------------------------------------- per-role logic
 
 def _intake(text: str) -> IntakeResult:
-    desc = text.split('"""')[1] if '"""' in text else text
+    m = re.search(r"<customer_description>\n(.*)\n</customer_description>", text, re.DOTALL)
+    desc = m.group(1) if m else text
     low = desc.lower()
     use, evidence = "personal", "no mention"
     for u, kws in USE_KEYWORDS.items():

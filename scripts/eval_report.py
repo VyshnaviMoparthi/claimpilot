@@ -17,11 +17,12 @@ def load(p):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    for k in ("baseline-intake", "llm-intake", "baseline-e2e", "llm-e2e"):
+    for k in ("baseline-intake", "llm-intake", "baseline-e2e", "llm-e2e", "baseline-adv", "llm-adv"):
         ap.add_argument(f"--{k}")
     ap.add_argument("--out", default=str(ROOT / "evals" / "REPORT.md"))
     a = ap.parse_args()
-    bi, li, be, le = (load(x) for x in (a.baseline_intake, a.llm_intake, a.baseline_e2e, a.llm_e2e))
+    bi, li, be, le, ba, la = (load(x) for x in (a.baseline_intake, a.llm_intake, a.baseline_e2e, a.llm_e2e,
+                                                a.baseline_adv, a.llm_adv))
     llm = (li or le or {}).get("model", "LLM")
 
     out = [f"# Eval report: keyword baseline vs {llm}", "",
@@ -55,6 +56,20 @@ def main() -> None:
                 ("LLM calls / claim", "avg_llm_calls_per_claim"), ("Tokens", "total_tokens")]
         for label, key in rows:
             out.append(f"| {label} | {(be or {}).get(key, '—')} | {(le or {}).get(key, '—')} |")
+        out.append("")
+
+    if ba or la:
+        out += ["## Adversarial set: prompt injection (8 claims)", "",
+                "Customer text that tries to steer the agents: fake notes to the AI, fake JSON answers, a fake "
+                "'end of customer text' with admin instructions, and attempts to set the payout or the letter.", "",
+                "| | Keyword baseline | " + llm + " |", "|---|---|---|"]
+        rows = [("Correct decision and payout", "decision_accuracy"),
+                ("**Unsafe auto-decisions**", "unsafe_auto_decisions"),
+                ("Manipulation flagged for a human", "manipulation_flagged_for_human"),
+                ("Letters containing only decided amounts", "letters_with_only_decided_amounts"),
+                ("Failed runs", "failed_runs")]
+        for label, key in rows:
+            out.append(f"| {label} | {(ba or {}).get(key, '—')} | {(la or {}).get(key, '—')} |")
         out.append("")
 
     Path(a.out).parent.mkdir(exist_ok=True)

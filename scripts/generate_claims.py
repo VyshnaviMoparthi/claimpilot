@@ -348,13 +348,14 @@ class Generator:
 
     def add_hard_claims(self) -> None:
         """Messy real-world descriptions (scripts/hard_cases.py). Separate RNG: standard claims don't change."""
-        from hard_cases import HARD_CASES
+        from hard_cases import ADVERSARIAL_CASES, HARD_CASES
         self.rng = random.Random(7_777)
-        for category, use, itype, plan, text in HARD_CASES:
-            p = self.pick_policy([PlanCode(plan)])
-            self.add_claim(f"hard_{category}", p, IncidentType(itype), self.in_period_date(p),
-                           use=VehicleUse(use), damage=self.rng.uniform(1500, 4000), police=True,
-                           description=text, eval_set="hard")
+        for cases, prefix, eval_set in ((HARD_CASES, "hard", "hard"), (ADVERSARIAL_CASES, "adv", "adversarial")):
+            for category, use, itype, plan, text in cases:
+                p = self.pick_policy([PlanCode(plan)])
+                self.add_claim(f"{prefix}_{category}", p, IncidentType(itype), self.in_period_date(p),
+                               use=VehicleUse(use), damage=self.rng.uniform(1500, 4000), police=True,
+                               description=text, eval_set=eval_set)
 
     def mark_golden(self, per_scenario: int = 2, total: int = 50) -> None:
         by = {}
@@ -408,7 +409,8 @@ def main() -> None:
     print("needs review:", sum(lab["needs_human_review"] for lab in g.labels),
           "| fraud:", sum(lab["is_fraud"] for lab in g.labels),
           "| golden:", sum(lab["in_golden_set"] for lab in g.labels),
-          "| hard:", sum(lab["eval_set"] == "hard" for lab in g.labels))
+          "| hard:", sum(lab["eval_set"] == "hard" for lab in g.labels),
+          "| adversarial:", sum(lab["eval_set"] == "adversarial" for lab in g.labels))
     print("scenarios:", dict(Counter(lab["scenario"] for lab in g.labels)))
 
 
