@@ -51,3 +51,14 @@ Rules:
 - If the claim is denied, say they can ask for a review within 60 days if they have new information or disagree.
 - Sign off as: ClaimPilot Mutual Claims Team
 - Keep it under 200 words."""
+
+VERIFY_USE = """You are a second reviewer. A claim is about to be paid automatically, without a human, on the basis
+that the car is used only for personal driving. Read the customer's description and look for ANY sign, direct or
+indirect, that the car is used for:
+- rideshare (carrying paying passengers through an app),
+- commercial work (deliveries, carrying goods or people for a fee),
+- racing or track use (events, laps, circuits, drag strips, race equipment or modifications such as slick tires
+  or roll cages), including regular use when the loss happened while parked.
+Answer true if there is any such sign, even a weak one: a human will check it. Answer false only when nothing
+in the text points to these uses. Mentions that clearly describe someone else, or a past use that has stopped,
+are not signs."""

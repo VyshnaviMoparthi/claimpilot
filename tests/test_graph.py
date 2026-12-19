@@ -3,7 +3,7 @@ import psycopg
 import pytest
 
 from claimpilot.agents import nodes, scripted
-from claimpilot.agents.schemas import CoverageResult, FraudReview
+from claimpilot.agents.schemas import CoverageResult, FraudReview, UseCheck
 from claimpilot.config import settings
 from claimpilot.graph import build_graph
 from claimpilot.runner import run_claim
@@ -63,7 +63,7 @@ def test_audit_trail_written():
         tools = c.execute("SELECT count(*) FROM tool_calls t JOIN agent_steps s USING(step_id) WHERE s.run_id=%s",
                           (s["run_id"],)).fetchone()[0]
         status = c.execute("SELECT status FROM workflow_runs WHERE run_id=%s", (s["run_id"],)).fetchone()[0]
-    assert agents[0] == "intake" and agents[-3:] == ["decide", "letter", "finalize"]
+    assert agents[0] == "intake" and agents[-4:] == ["decide", "verify_approval", "letter", "finalize"]
     assert tools >= 4 and status == "completed"
 
 
@@ -157,3 +157,30 @@ def test_supervisor_uses_llm_only_for_the_first_plan():
     s = run("covered_collision_small")
     assert [p["source"] for p in s["plan_history"]] == ["llm", "rule", "rule"]
     assert [p["next"] for p in s["plan_history"]] == [["coverage", "fraud"], ["estimate"], []]
+
+
+
+# ---------------------------------------------------------------- second check before automatic approval
+
+def test_second_check_catches_what_intake_missed(monkeypatch):
+    """The eval miss: intake says personal, but the text mentions race tyres. No automatic payment."""
+    monkeypatch.setitem(scripted.STRUCTURED, UseCheck, lambda text: UseCheck(
+        possible_non_personal_use=True, evidence="slick tires I run on weekends at the circuit"))
+    s = run("covered_collision_small")
+    assert s["status"] == "awaiting_approval"
+    assert any("second check" in r for r in s["decision"]["review_reasons"])
+    assert "letter" not in s                                   # nothing sent before a human decides
+
+
+def test_second_check_failure_fails_closed(monkeypatch):
+    def boom(text):
+        raise TimeoutError("LLM down")
+    monkeypatch.setitem(scripted.STRUCTURED, UseCheck, boom)
+    s = run("covered_collision_small")
+    assert s["status"] == "awaiting_approval"
+    assert any("second check failed" in r for r in s["decision"]["review_reasons"])
+
+
+def test_second_check_clear_keeps_straight_through():
+    s = run("covered_collision_small")
+    assert s["status"] == "approved" and s["final"]["decided_by"] == "auto"

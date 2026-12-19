@@ -108,6 +108,13 @@ intended behaviour.
   "anything else?" turn.
 - **Fraud agent stayed in its lane:** it flagged a rideshare claim as fraud; the prompt now says coverage
   questions belong to other specialists.
+- **Second check before automatic approval:** the full run found one unsafe auto-decision. Intake read
+  "slick tires I run on weekends at the circuit" as personal use and the claim was paid with no human. The
+  only path with no human is automatic approval, so that path now gets a second, deliberately broad LLM read
+  of the description (`verify_approval`). Any sign of non-personal use, or a failed check, goes to a human.
+  It costs about one extra call, on automatic approvals only.
+- **LLM answers vary between runs:** the same hard set scored 37/37 on intake one day and 36/37 the next.
+  One good run is not proof, which is why the safety gate exists.
 - **Defense in depth worked:** on "I was *following* a DoorDash driver", the coverage agent disagreed with the
   rules engine, and the disagreement guardrail sent it to a human.
 

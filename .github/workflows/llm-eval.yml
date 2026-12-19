@@ -48,6 +48,11 @@ jobs:
       LIMIT: ${{ inputs.limit || '37' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Read options from the request file
+        # .github/llm-eval-request may contain KEY=VALUE lines, e.g.
+        #   EVAL_ARGS=--set hard --scenario hard_distractor --claims CLM-000337
+        #   SKIP_INTAKE=1
+        run: grep -E '^[A-Z_]+=' .github/llm-eval-request >> "$GITHUB_ENV" || true
       - name: Check secret
         run: |
           if [ -z "$GEMINI_API_KEY" ]; then
@@ -68,23 +73,29 @@ jobs:
         env:
           LLM_PROVIDER: scripted
         run: |
-          python scripts/eval_intake.py --set hard --out evals/intake_scripted.json > /dev/null
-          python scripts/eval_graph.py --set hard --out evals/e2e_scripted.json > /dev/null
+          [ -n "$SKIP_INTAKE" ] || python scripts/eval_intake.py --set hard --out evals/intake_scripted.json > /dev/null
+          python scripts/eval_graph.py ${EVAL_ARGS:---set hard} --out evals/e2e_scripted.json > /dev/null
       - name: Intake component eval (Gemini, hard set)
         continue-on-error: true
+        if: env.SKIP_INTAKE == ''
         run: python scripts/eval_intake.py --set hard --out evals/intake_llm.json 2>&1 | tee intake.txt
       - name: End-to-end eval (Gemini, hard set)
         continue-on-error: true
-        run: python scripts/eval_graph.py --set hard --limit "$LIMIT" --out evals/e2e_llm.json 2>&1 | tee e2e.txt
+        run: python scripts/eval_graph.py ${EVAL_ARGS:---set hard --limit $LIMIT} --out evals/e2e_llm.json 2>&1 | tee e2e.txt
       - name: Write report
         if: always()
         run: |
+          [ -z "$SKIP_INTAKE" ] || rm -f evals/intake_llm.json evals/intake_scripted.json
           python scripts/eval_report.py --baseline-intake evals/intake_scripted.json --llm-intake evals/intake_llm.json \
               --baseline-e2e evals/e2e_scripted.json --llm-e2e evals/e2e_llm.json
           {
             echo; echo "## Details"; echo; echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-            echo; echo "### Intake misses"; echo '```'; grep -E "MISS|confusion|^  [a-z]+ " intake.txt || true; echo '```'
+            echo; echo "- Options: ${EVAL_ARGS:-full hard set}${SKIP_INTAKE:+, intake eval skipped}"
+            echo; echo "### Intake misses"; echo '```'; grep -E "MISS|confusion|^  (personal|rideshare|commercial|racing) " intake.txt 2>/dev/null || true; echo '```'
             echo; echo "### End-to-end misses"; echo '```'; grep -E "MISS|FAILED" e2e.txt || true; echo '```'
+            echo; echo "### Second-check flags"; echo '```'
+            python -c "import json; [print(r['claim_id'], r['scenario'], [x for x in r['review_reasons'] if 'second check' in x]) for r in json.load(open('evals/e2e_llm.json'))['rows'] if r.get('ok') and any('second check' in x for x in r['review_reasons'])]" || true
+            echo '```'
           } >> evals/REPORT.md
           cat evals/REPORT.md >> "$GITHUB_STEP_SUMMARY"
       - name: Commit results
@@ -92,6 +103,8 @@ jobs:
         run: |
           git config user.name "claimpilot-bot"
           git config user.email "claimpilot-bot@users.noreply.github.com"
-          git add -f evals/REPORT.md evals/intake_llm.json evals/e2e_llm.json evals/intake_scripted.json evals/e2e_scripted.json || true
+          for f in evals/REPORT.md evals/intake_llm.json evals/e2e_llm.json evals/intake_scripted.json evals/e2e_scripted.json; do
+            [ -f "$f" ] && git add -f "$f"
+          done
           git commit -m "LLM eval results [skip ci]" || exit 0
           git pull --rebase && git push

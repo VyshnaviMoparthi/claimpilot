@@ -36,6 +36,7 @@ from .schemas import (
     IntakeResult,
     ReviewInput,
     SupervisorPlan,
+    UseCheck,
 )
 from .tool_loop import AgentTrace, run_tool_agent, structured_call
 
@@ -299,7 +300,42 @@ def decide(state: dict) -> NodeOut:
 
 
 def route_after_decide(state: dict) -> str:
+    return "human_review" if state["decision"]["needs_review"] else "verify_approval"
+
+
+def route_after_verify(state: dict) -> str:
     return "human_review" if state["decision"]["needs_review"] else "letter"
+
+
+@traced("verify_approval")
+def verify_approval(state: dict) -> NodeOut:
+    """Last check on the only path with no human: automatic approvals.
+
+    Evals showed the one dangerous mistake is a wrong *approval* (every denial is reviewed anyway): the intake
+    agent read "slick tires I run on weekends at the circuit" as personal use and the claim was paid with no
+    human. So before paying automatically, a second LLM call reads the description with a deliberately broad
+    question. Any sign of non-personal use, or any failure of the check, sends the claim to a human.
+    """
+    d = dict(state["decision"])
+    if state["intake"]["vehicle_use"] != "personal":   # non-personal use was already judged by the rules
+        return NodeOut(update={}, output={"checked": False}, reasoning="not needed: vehicle use is not personal")
+    trace = AgentTrace()
+    try:
+        check = structured_call(get_chat_model("verify"), UseCheck,
+                                [("system", prompts.VERIFY_USE),
+                                 ("human", f'Customer description:\n"""{state["claim"]["description"]}"""')], trace)
+        flagged, why = check.possible_non_personal_use, check.evidence
+    except Exception as e:  # noqa: BLE001 - fail closed: no automatic payment without the check
+        flagged, why = True, f"second check failed ({type(e).__name__})"
+    if not flagged:
+        return NodeOut(update={}, output={"checked": True, "flagged": False},
+                       reasoning="second check: no sign of non-personal use", trace=trace)
+    d["needs_review"] = True
+    d["review_reasons"] = d["review_reasons"] + [f"second check: possible non-personal use ({why})"]
+    d["status"] = "awaiting_approval"
+    audit.set_claim_status(state["claim_id"], "awaiting_approval")
+    return NodeOut(update={"decision": d, "final": None}, output={"checked": True, "flagged": True, "evidence": why},
+                   reasoning=f"second check flagged possible non-personal use: {why}", trace=trace)
 
 
 # ---------------------------------------------------------------- human in the loop

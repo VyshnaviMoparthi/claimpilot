@@ -2,9 +2,9 @@
 
     START -> intake -> supervisor --(Send, parallel)--> coverage / fraud / estimate -> supervisor
                            |
-                           +--> decide --(needs review)--> human_review [interrupt] --+
-                                   |                                                  v
-                                   +--(straight-through)----------------------> letter -> finalize -> END
+                           +--> decide --(needs review)----------------> human_review [interrupt] --+
+                                   |                                    ^ (flagged)                     v
+                                   +--(auto-approve)--> verify_approval-+--(clear)------------> letter -> finalize -> END
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from langgraph.graph import END, START, StateGraph
 
 from .agents import nodes
 
-GRAPH_VERSION = "0.5.0"
+GRAPH_VERSION = "0.7.0"
 
 
 class ClaimState(TypedDict, total=False):
@@ -48,6 +48,7 @@ def build_graph(checkpointer=None):
     g.add_node("fraud", nodes.fraud)
     g.add_node("estimate", nodes.estimate)
     g.add_node("decide", nodes.decide)
+    g.add_node("verify_approval", nodes.verify_approval)
     g.add_node("human_review", nodes.human_review)
     g.add_node("letter", nodes.letter)
     g.add_node("finalize", nodes.finalize)
@@ -57,7 +58,8 @@ def build_graph(checkpointer=None):
     g.add_conditional_edges("supervisor", nodes.route, ["coverage", "fraud", "estimate", "decide"])
     for w in nodes.WORKERS:
         g.add_edge(w, "supervisor")
-    g.add_conditional_edges("decide", nodes.route_after_decide, ["human_review", "letter"])
+    g.add_conditional_edges("decide", nodes.route_after_decide, ["human_review", "verify_approval"])
+    g.add_conditional_edges("verify_approval", nodes.route_after_verify, ["human_review", "letter"])
     g.add_edge("human_review", "letter")
     g.add_edge("letter", "finalize")
     g.add_edge("finalize", END)

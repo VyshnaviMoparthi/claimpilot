@@ -24,6 +24,7 @@ from .schemas import (
     FraudReview,
     IntakeResult,
     SupervisorPlan,
+    UseCheck,
 )
 
 USE_KEYWORDS = {
@@ -151,7 +152,13 @@ def _letter(text: str) -> CustomerLetter:
     return CustomerLetter(subject=f"Update on claim {cid}", body=body)
 
 
-STRUCTURED = {IntakeResult: _intake, SupervisorPlan: _supervisor, CoverageResult: _coverage,
+def _verify(text: str) -> UseCheck:
+    """Keyword stand-in: same keywords as intake, so offline it never disagrees (a real LLM is needed)."""
+    r = _intake(text)
+    return UseCheck(possible_non_personal_use=r.vehicle_use.value != "personal", evidence=r.vehicle_use_evidence)
+
+
+STRUCTURED = {IntakeResult: _intake, SupervisorPlan: _supervisor, CoverageResult: _coverage, UseCheck: _verify,
               FraudReview: _fraud, EstimateReview: _estimate, CustomerLetter: _letter}
 
 

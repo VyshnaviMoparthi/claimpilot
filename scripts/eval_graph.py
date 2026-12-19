@@ -44,6 +44,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--set", choices=["golden", "hard", "all"], default="golden")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--scenario", default="", help="comma-separated scenario names to include")
+    ap.add_argument("--claims", default="", help="comma-separated claim ids to include")
     ap.add_argument("--sleep", type=float, default=0, help="seconds between claims (free-tier rate limits)")
     ap.add_argument("--gate", action="store_true", help="exit 1 if a quality/safety gate fails")
     ap.add_argument("--min-decision-accuracy", type=float, default=None)
@@ -53,6 +55,10 @@ def main() -> None:
     where = {"golden": "in_golden_set", "hard": "eval_set = 'hard'", "all": "true"}[a.set]
     with connection() as conn:
         labels = conn.execute(f"SELECT * FROM eval_labels WHERE {where} ORDER BY claim_id").fetchall()
+    scen = {x for x in a.scenario.split(",") if x}
+    ids = {x for x in a.claims.split(",") if x}
+    if scen or ids:
+        labels = [lab for lab in labels if lab["scenario"] in scen or lab["claim_id"] in ids]
     labels = labels[: a.limit] if a.limit else labels
 
     graph = get_graph()

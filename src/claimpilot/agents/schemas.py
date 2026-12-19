@@ -76,3 +76,10 @@ class ReviewInput(BaseModel):
             if self.decision == "deny" and self.payout not in (None, 0):
                 raise ValueError("a denied claim must have payout 0")
         return self
+
+
+class UseCheck(BaseModel):
+    """Second, independent read of the description before any automatic approval."""
+    possible_non_personal_use: bool = Field(
+        description="True if there is ANY sign, direct or indirect, of rideshare, commercial/delivery or racing use")
+    evidence: str = Field(description="The exact words that suggest it, or 'none'")

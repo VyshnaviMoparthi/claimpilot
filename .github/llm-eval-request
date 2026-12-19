@@ -1,1 +1,3 @@
-2026-12-19T16:30:22Z
+requested=2026-12-19T17:03:40Z
+EVAL_ARGS=--set hard --scenario hard_distractor --claims CLM-000337
+SKIP_INTAKE=1
