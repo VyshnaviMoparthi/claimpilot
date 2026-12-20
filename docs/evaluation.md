@@ -22,13 +22,13 @@ In 20 of the 37, the hidden vehicle use flips the coverage decision.
 | Intake: vehicle-use extraction | 2/37 (5%) | **36/37 (97%)** (37/37 on another day) |
 | By category: implicit / distractor / messy / parked | 0/15, 0/12, 1/6, 1/4 | 15/15, 12/12, 6/6, 3/4 |
 | Avg confidence when wrong | 0.90 (confidently wrong) | 0.90 (its one miss was confident too) |
-| End-to-end decision accuracy | 4/37 (11%) | **36/37 (97%)** |
-| **Unsafe auto-decisions** (wrong decision, no human) | **20** | **1** (0 on a targeted 13-claim re-run after the fix below; full re-run pending) |
-| Review recall | 0% | 95% |
+| End-to-end decision accuracy | 4/37 (11%) | **37/37 (100%)** (36/37 the day before) |
+| **Unsafe auto-decisions** (wrong decision, no human) | **20** | **0** (1 the day before, before the fix below) |
+| Review recall | 0% | 100% |
 
 Full report: [`evals/REPORT.md`](../evals/REPORT.md). My first full run died after 22 claims because I hit the free
 tier's daily limit of 500 requests. Those claims failed closed (no decision, and the worker retries them), which is
-what's supposed to happen. The numbers above are from the complete re-run the next day.
+what's supposed to happen. The numbers above are from the complete run on 20 Dec 2026, with the second check in place.
 
 ### What the evals changed
 

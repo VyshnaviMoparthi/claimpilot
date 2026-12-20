@@ -24,21 +24,22 @@ claim would have been paid with no human looking. That one case changed how I de
 I tested it on 37 hard claims. These are written the way people actually write: they hint at how the car was used
 without saying it ("a paying passenger the app matched me with"), they mention Uber when it doesn't matter ("I *used
 to* drive for Uber"), and some are full of typos. In 20 of them, the hidden detail flips the decision. Model:
-`gemini-3.5-flash-lite` on the free tier, 19 Dec 2026.
+`gemini-3.5-flash-lite` on the free tier, 20 Dec 2026.
 
 | | Keyword baseline | Gemini |
 |---|---|---|
 | Vehicle use read correctly (intake agent only) | 2/37 | 36/37 |
-| Correct decision and payout (full pipeline) | 4/37 | 36/37 |
-| Unsafe auto-decisions: wrong, and no human saw it | 20 | 1 |
+| Correct decision and payout (full pipeline) | 4/37 | 37/37 |
+| Unsafe auto-decisions: wrong, and no human saw it | 20 | 0 |
 
-That 1 is the slick-tires claim. The model called it personal use, but it's track use, which the policy excludes,
-and the claim got paid without anyone checking. So now there's a second LLM check right before any automatic approval
-(`verify_approval`). I re-ran that claim plus the 12 trickiest personal ones, and it caught it: 0 unsafe decisions.
-**I haven't re-run all 37 with the fix yet**, so the table still shows the number from before it.
+The day before, the same run scored 36/37 with 1 unsafe decision: the slick-tires claim. The model called it personal
+use, but it's track use, which the policy excludes, and the claim got paid without anyone checking. So now there's a
+second LLM check right before any automatic approval (`verify_approval`). In a 13-claim re-test it caught that claim.
+In the latest full run the pipeline read the claim correctly the first time, so the check is there for the days it
+doesn't.
 Full report: [evals/REPORT.md](evals/REPORT.md).
 
-One more thing I didn't expect: the same claims scored 37/37 on intake one day and 36/37 the next, at temperature 0.
+One more thing I didn't expect: the same claims scored 37/37 on intake one day and 36/37 the next.
 A single good run doesn't prove much.
 
 ## How it works
