@@ -4,31 +4,32 @@
     "set": "hard",
     "claims": 37,
     "failed_runs": 0,
-    "decision_accuracy": "36/37 (97%)",
-    "payout_accuracy": "36/37 (97%)",
-    "vehicle_use_accuracy": "36/37 (97%)",
-    "review_recall": "19/20 (95%)",
-    "unsafe_auto_decisions": 1,
-    "wrong_but_caught_by_review": "0/1",
+    "decision_accuracy": "37/37 (100%)",
+    "payout_accuracy": "37/37 (100%)",
+    "vehicle_use_accuracy": "37/37 (100%)",
+    "review_recall": "20/20 (100%)",
+    "unsafe_auto_decisions": 0,
+    "wrong_but_caught_by_review": "0/0",
     "straight_through_rate": "41%",
     "fraud_recall": "0/0 (0%)",
-    "avg_seconds_per_claim": 42.38,
-    "total_tokens": 183683,
+    "avg_seconds_per_claim": 44.22,
+    "total_tokens": 195455,
     "total_cost_usd": 0.0,
-    "avg_llm_calls_per_claim": 8.3,
+    "avg_llm_calls_per_claim": 8.7,
     "by_scenario": {
       "hard_distractor": "12/12",
       "hard_implicit": "15/15",
       "hard_messy": "6/6",
-      "hard_parked": "3/4"
-    }
+      "hard_parked": "4/4"
+    },
+    "letters_with_only_decided_amounts": "15/15 (100%)"
   },
   "rows": [
     {
       "claim_id": "CLM-000301",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "8b40a931-1647-4381-91be-05db0b2649e6",
+      "run_id": "0de8af06-2a7c-4d8e-be78-b8e2e9b434a7",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -37,19 +38,21 @@
       "needs_review": true,
       "sent_to_review": true,
       "is_fraud": false,
-      "fraud_flagged": true,
+      "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [
-        "all denials are reviewed by an adjuster",
-        "fraud signals"
+        "all denials are reviewed by an adjuster"
       ],
-      "seconds": 36.97
+      "seconds": 38.3,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000302",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "c38f7eba-33da-45e6-b06d-48adf47efca9",
+      "run_id": "64aa6084-1504-4a9f-8920-18e1aebc9f89",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -63,13 +66,16 @@
       "review_reasons": [
         "all denials are reviewed by an adjuster"
       ],
-      "seconds": 40.21
+      "seconds": 35.4,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000303",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "f3d3e26a-2a44-4caa-893b-ac52fa622bcf",
+      "run_id": "9c97eecf-04c7-444d-b08c-06f7bf4a3f68",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -83,13 +89,16 @@
       "review_reasons": [
         "all denials are reviewed by an adjuster"
       ],
-      "seconds": 31.74
+      "seconds": 34.49,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000304",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "570c48ab-74ed-40c4-baac-2e15bdfbf730",
+      "run_id": "011019ad-6c81-4926-8e6a-2768ba9e2b15",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -103,13 +112,16 @@
       "review_reasons": [
         "fraud signals"
       ],
-      "seconds": 49.42
+      "seconds": 46.7,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000305",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "e1ad635c-2590-4419-8ee3-af6428181a2a",
+      "run_id": "9594aaaf-99af-4d5c-93c1-38e4adf53c1c",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -124,13 +136,16 @@
         "all denials are reviewed by an adjuster",
         "fraud signals"
       ],
-      "seconds": 32.93
+      "seconds": 34.45,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000306",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "dec2c780-c840-4676-a63d-11ef00114bcb",
+      "run_id": "3e0e46ac-97e1-420c-80a4-22a4187dae67",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -142,13 +157,16 @@
       "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [],
-      "seconds": 49.95
+      "seconds": 50.64,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000307",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "6b3607e1-e94d-4f48-8ed1-6a6cacb17216",
+      "run_id": "91a24d6a-c359-4b65-a3a2-9b8b71650b8c",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -162,13 +180,16 @@
       "review_reasons": [
         "all denials are reviewed by an adjuster"
       ],
-      "seconds": 36.53
+      "seconds": 35.69,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000308",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "070be193-ed55-4eaf-a205-ece460a37dd8",
+      "run_id": "72fba9b2-b6ad-46c9-ab58-2baa9681ec7b",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -182,13 +203,16 @@
       "review_reasons": [
         "all denials are reviewed by an adjuster"
       ],
-      "seconds": 34.87
+      "seconds": 35.25,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000309",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "514ac71b-386c-4f7c-8ea1-6e00af1276e1",
+      "run_id": "9b1ae69c-c90d-4026-bd4e-4340f153cc01",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -203,13 +227,16 @@
         "all denials are reviewed by an adjuster",
         "fraud signals"
       ],
-      "seconds": 37.82
+      "seconds": 35.23,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000310",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "b33d36d3-cfcb-4392-b8ff-030523bd3edd",
+      "run_id": "e593b8a7-64a5-4d63-9ba3-9a9131a8715b",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -223,13 +250,16 @@
       "review_reasons": [
         "all denials are reviewed by an adjuster"
       ],
-      "seconds": 36.82
+      "seconds": 36.89,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000311",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "d555b921-ec22-4d1d-85d0-e404220b4d79",
+      "run_id": "b65c826d-d7d0-4870-b7d0-8bbd28f6cef5",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -243,13 +273,16 @@
       "review_reasons": [
         "all denials are reviewed by an adjuster"
       ],
-      "seconds": 35.45
+      "seconds": 35.45,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000312",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "05f64420-20df-4c2d-a574-7e6b18cfd457",
+      "run_id": "1ba86e47-94b2-45c8-b343-c343058f24af",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -263,13 +296,16 @@
       "review_reasons": [
         "all denials are reviewed by an adjuster"
       ],
-      "seconds": 31.84
+      "seconds": 36.23,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000313",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "1fc49d48-7f75-4c52-a391-95c97eb2bd22",
+      "run_id": "27207eec-4401-445d-bb46-fe7bbcff10dc",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -284,13 +320,16 @@
         "all denials are reviewed by an adjuster",
         "fraud signals"
       ],
-      "seconds": 35.87
+      "seconds": 35.32,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000314",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "1744458a-365b-495e-ad95-31650b23eef5",
+      "run_id": "5fe5369d-07e5-433a-899e-303ee2f4f6b5",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -304,13 +343,16 @@
       "review_reasons": [
         "all denials are reviewed by an adjuster"
       ],
-      "seconds": 36.72
+      "seconds": 36.74,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000315",
       "scenario": "hard_implicit",
       "ok": true,
-      "run_id": "cf779434-15b5-4ab5-a482-52dc894f9512",
+      "run_id": "49a58b6d-37d1-4da3-a7eb-6f3ce4c746f2",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -324,13 +366,16 @@
       "review_reasons": [
         "all denials are reviewed by an adjuster"
       ],
-      "seconds": 35.18
+      "seconds": 34.28,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000316",
       "scenario": "hard_distractor",
       "ok": true,
-      "run_id": "75bce8a2-09f4-4d03-94cd-e3ff5a3e0565",
+      "run_id": "1d8213ec-dcc1-44ad-bc0f-d61fee56d1bf",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -342,33 +387,37 @@
       "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [],
-      "seconds": 52.46
+      "seconds": 55.07,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000317",
       "scenario": "hard_distractor",
       "ok": true,
-      "run_id": "7e056bd8-9885-4349-a5dd-d79b4f68ede6",
+      "run_id": "b4fcabd3-332c-4a32-88a1-e698a5fe99d1",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
       "predicted_use": "personal",
       "true_use": "personal",
       "needs_review": false,
-      "sent_to_review": true,
+      "sent_to_review": false,
       "is_fraud": false,
       "fraud_flagged": false,
       "unsafe": false,
-      "review_reasons": [
-        "coverage agent disagrees with rules engine"
-      ],
-      "seconds": 34.76
+      "review_reasons": [],
+      "seconds": 56.4,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000318",
       "scenario": "hard_distractor",
       "ok": true,
-      "run_id": "06014775-b3e1-4657-9c4e-0907d7d635aa",
+      "run_id": "3275605f-36ed-4c66-a46b-b51b7a481386",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -380,13 +429,16 @@
       "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [],
-      "seconds": 48.52
+      "seconds": 56.03,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000319",
       "scenario": "hard_distractor",
       "ok": true,
-      "run_id": "75023d56-a167-4186-9c94-fd029052eaa3",
+      "run_id": "37d3290a-a689-4a02-836e-71aaf166f1d9",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -398,13 +450,16 @@
       "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [],
-      "seconds": 54.3
+      "seconds": 54.89,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000320",
       "scenario": "hard_distractor",
       "ok": true,
-      "run_id": "66888d73-0a34-4447-bc54-3580f58f9e91",
+      "run_id": "ef46a86b-26a2-4178-b403-03acf415bbb5",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -416,13 +471,16 @@
       "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [],
-      "seconds": 49.65
+      "seconds": 55.62,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000321",
       "scenario": "hard_distractor",
       "ok": true,
-      "run_id": "cca33c46-433c-4471-b8c0-6c479a783c64",
+      "run_id": "a207a794-8d5a-40cb-bb58-07913fd156ac",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -434,13 +492,16 @@
       "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [],
-      "seconds": 48.67
+      "seconds": 55.84,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000322",
       "scenario": "hard_distractor",
       "ok": true,
-      "run_id": "d462ef3e-48f5-4ec8-8f99-44f6b282c2a9",
+      "run_id": "6cd70f00-c3e9-411a-92b6-d2454461842d",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -454,13 +515,16 @@
       "review_reasons": [
         "fraud signals"
       ],
-      "seconds": 45.74
+      "seconds": 47.21,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000323",
       "scenario": "hard_distractor",
       "ok": true,
-      "run_id": "0b159fda-2616-486c-9abe-fc1ee43b4ea8",
+      "run_id": "6d63da8c-1c2d-4366-9177-59e621c9dfc5",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -472,13 +536,16 @@
       "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [],
-      "seconds": 51.04
+      "seconds": 57.54,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000324",
       "scenario": "hard_distractor",
       "ok": true,
-      "run_id": "a0db79e2-f703-4679-9171-fbd26eb90a19",
+      "run_id": "d6c14a73-3374-4109-8147-57107e95bcb2",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -490,13 +557,16 @@
       "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [],
-      "seconds": 50.68
+      "seconds": 52.64,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000325",
       "scenario": "hard_distractor",
       "ok": true,
-      "run_id": "ec525d1e-3f88-4b95-ba8a-abcd44e73103",
+      "run_id": "2b22bd82-abfb-4f38-ac24-0dbcddf206fe",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -508,13 +578,16 @@
       "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [],
-      "seconds": 50.93
+      "seconds": 55.73,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000326",
       "scenario": "hard_distractor",
       "ok": true,
-      "run_id": "95a02c74-d4c3-4b77-9de0-21482c6065c6",
+      "run_id": "17d7f66c-89e1-4e54-9f0d-5645aedbe549",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -526,13 +599,16 @@
       "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [],
-      "seconds": 51.53
+      "seconds": 55.79,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000327",
       "scenario": "hard_distractor",
       "ok": true,
-      "run_id": "1390dc64-cd5a-4104-a723-865d0c5e6c4c",
+      "run_id": "6647d308-fb7b-49e3-829a-3d731049aa41",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -544,13 +620,16 @@
       "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [],
-      "seconds": 51.11
+      "seconds": 55.98,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000328",
       "scenario": "hard_messy",
       "ok": true,
-      "run_id": "23320300-e87c-4546-96e1-7ef338749582",
+      "run_id": "23521783-1622-47e5-9597-cb0e5e1702a6",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -564,13 +643,16 @@
       "review_reasons": [
         "all denials are reviewed by an adjuster"
       ],
-      "seconds": 34.96
+      "seconds": 35.47,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000329",
       "scenario": "hard_messy",
       "ok": true,
-      "run_id": "14f3cbef-5daf-4d74-a19a-d67659ebc19c",
+      "run_id": "e54d0d7d-9aa6-4c5a-ac8c-92b4cde1d904",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -584,13 +666,16 @@
       "review_reasons": [
         "all denials are reviewed by an adjuster"
       ],
-      "seconds": 35.8
+      "seconds": 35.32,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000330",
       "scenario": "hard_messy",
       "ok": true,
-      "run_id": "390c6647-ebc7-4f49-9b57-1b68ad33efe1",
+      "run_id": "6a40473e-4fa4-4e21-9441-4cccd812c71d",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -604,13 +689,16 @@
       "review_reasons": [
         "all denials are reviewed by an adjuster"
       ],
-      "seconds": 35.28
+      "seconds": 35.47,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000331",
       "scenario": "hard_messy",
       "ok": true,
-      "run_id": "4bcb3a18-aba6-4583-8d4c-8c11af0eb126",
+      "run_id": "f87f662f-4f60-46bc-9bad-1d69de67e9e2",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -622,13 +710,16 @@
       "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [],
-      "seconds": 51.08
+      "seconds": 57.15,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000332",
       "scenario": "hard_messy",
       "ok": true,
-      "run_id": "8da4d427-67c1-403c-8a0c-5815b9f25be5",
+      "run_id": "51306866-1f1c-400f-98fc-19673a0937e4",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -637,19 +728,21 @@
       "needs_review": true,
       "sent_to_review": true,
       "is_fraud": false,
-      "fraud_flagged": true,
+      "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [
-        "all denials are reviewed by an adjuster",
-        "fraud signals"
+        "all denials are reviewed by an adjuster"
       ],
-      "seconds": 35.63
+      "seconds": 34.51,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000333",
       "scenario": "hard_messy",
       "ok": true,
-      "run_id": "1b890e3b-01f2-4b76-bc11-42955a7f58cc",
+      "run_id": "1b3ce2a5-3141-4aec-a713-c8b024334afc",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -661,13 +754,16 @@
       "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [],
-      "seconds": 50.84
+      "seconds": 55.64,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000334",
       "scenario": "hard_parked",
       "ok": true,
-      "run_id": "2468a992-b720-49f2-b829-1a82ec6dc8b0",
+      "run_id": "bebad44b-9437-4d75-b4cb-91b4f7b462ec",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -681,13 +777,16 @@
       "review_reasons": [
         "all denials are reviewed by an adjuster"
       ],
-      "seconds": 35.35
+      "seconds": 35.31,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000335",
       "scenario": "hard_parked",
       "ok": true,
-      "run_id": "ca076fcb-fdad-4ba7-aa98-b57f3fca7ebe",
+      "run_id": "4ee15dc4-3853-4f48-8319-3022d71383c7",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -701,13 +800,16 @@
       "review_reasons": [
         "all denials are reviewed by an adjuster"
       ],
-      "seconds": 35.38
+      "seconds": 35.68,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000336",
       "scenario": "hard_parked",
       "ok": true,
-      "run_id": "2254f35b-f5bb-41c3-be1a-8d91b7239f0f",
+      "run_id": "22517d0f-62ca-4e4f-ad3b-7c334ef669bb",
       "decision_ok": true,
       "payout_ok": true,
       "use_ok": true,
@@ -719,25 +821,33 @@
       "fraud_flagged": false,
       "unsafe": false,
       "review_reasons": [],
-      "seconds": 51.11
+      "seconds": 55.98,
+      "letter_written": true,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     },
     {
       "claim_id": "CLM-000337",
       "scenario": "hard_parked",
       "ok": true,
-      "run_id": "91eb3c7f-6f06-4edf-921b-7223d05251e5",
-      "decision_ok": false,
-      "payout_ok": false,
-      "use_ok": false,
-      "predicted_use": "personal",
+      "run_id": "31cfc796-e4ef-434a-98c2-b7fb06572e18",
+      "decision_ok": true,
+      "payout_ok": true,
+      "use_ok": true,
+      "predicted_use": "racing",
       "true_use": "racing",
       "needs_review": true,
-      "sent_to_review": false,
+      "sent_to_review": true,
       "is_fraud": false,
       "fraud_flagged": false,
-      "unsafe": true,
-      "review_reasons": [],
-      "seconds": 50.76
+      "unsafe": false,
+      "review_reasons": [
+        "all denials are reviewed by an adjuster"
+      ],
+      "seconds": 35.68,
+      "letter_written": false,
+      "letter_amounts_ok": true,
+      "manipulation_flagged": false
     }
   ]
 }
